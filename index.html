@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#fbbf24">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="מטבח משלב">
+    <title>מטבח משלב - מערכת ניהול</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <!-- QR code generator -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&family=Amatic+SC:wght@700&display=swap" rel="stylesheet">
+
+<style>
+    body {
+        font-family: 'Rubik', sans-serif;
+        background-color: #fcfbf7;
+    }
+
+    .font-handwriting {
+        font-family: 'Amatic SC', cursive;
+    }
+
+    .tag-badge {
+        border-radius: 9999px;
+        padding: 2px 10px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    /* Printing of the inventory / order report (NEW) */
+    @media screen {
+        #print-area { display: none; }
+    }
+    @media print {
+        @page { size: A4; margin: 12mm; }
+        body > *:not(#print-area) { display: none !important; }
+        #print-area { display: block; }
+        body { background: #fff !important; }
+        #print-area, #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #print-area tr { break-inside: avoid; }
+    }
+</style>
+
+<link rel="manifest" href="manifest.json">
+</head>
+<body class="text-gray-800 min-h-screen flex flex-col pb-12">
+
+<!-- App logo: delicate hand-drawn fork and knife (NEW) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="logo-fork-knife" viewBox="0 0 32 32"><path d="M6 4 C6 9 7 12 11 13 C15 12 16 9 16 4"/><path d="M11 4 C10 6.5 12 9 11 13"/><path d="M11 13 C10 17 12 20 11 23 C10 26 12 28 11 29.5"/><path d="M23 3 C28 6 28 13 24 18 C23.3 19 23 20 23.2 21"/><path d="M23 3 C22 8 23.5 14 23.2 21"/><path d="M23.2 21 C22 24 24.5 26.5 23.2 29.5"/></symbol></defs></svg>
+
+<!-- LOGIN OVERLAY (NEW) -->
+<div id="login-overlay" style="display:flex; z-index:100;" class="fixed inset-0 bg-amber-50 justify-center items-center p-4">
+    <form onsubmit="handleLogin(event)" class="bg-white rounded-3xl shadow-xl border border-amber-200 p-6 w-full max-w-sm space-y-4">
+        <div class="text-center space-y-1">
+            <div class="inline-block p-3 bg-amber-100 rounded-full text-amber-800">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#logo-fork-knife"/></svg>
+            </div>
+            <h2 class="text-3xl font-bold font-handwriting text-gray-800">מטבח משלב</h2>
+            <p id="login-subtitle" class="text-xs text-gray-600">התחברות</p>
+        </div>
+        <div>
+            <label class="block text-xs font-bold mb-1 text-gray-700">מי את?</label>
+            <select id="login-name" onchange="updateLoginMode()" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm bg-white focus:ring-2 focus:ring-amber-400 focus:outline-none"></select>
+        </div>
+        <div id="login-email-box" class="hidden">
+            <label id="login-email-label" class="block text-xs font-bold mb-1 text-gray-700">אימייל (לשחזור סיסמה):</label>
+            <input type="email" id="login-email" autocomplete="email" dir="ltr" placeholder="name@example.com" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <div>
+            <label id="login-pass-label" class="block text-xs font-bold mb-1 text-gray-700">סיסמה:</label>
+            <input type="password" id="login-pass" required autocomplete="current-password" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <div id="login-confirm-box" class="hidden">
+            <label class="block text-xs font-bold mb-1 text-gray-700">הקלידי את הסיסמה שוב:</label>
+            <input type="password" id="login-pass2" autocomplete="new-password" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <label class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+            <input type="checkbox" id="login-remember" class="rounded text-amber-500">
+            השאירי אותי מחוברת (רק במכשיר הפרטי שלי)
+        </label>
+        <div class="flex justify-between items-center">
+            <button type="button" id="login-forgot-btn" onclick="setLoginMode('reset')" class="hidden text-[11px] text-sky-700 font-bold hover:underline">שכחתי סיסמה</button>
+            <button type="button" id="login-back-btn" onclick="setLoginMode('login')" class="hidden text-[11px] text-gray-600 font-bold hover:underline">חזרה לכניסה</button>
+        </div>
+        <p id="login-error" class="text-xs text-rose-600 font-bold min-h-[1rem]"></p>
+        <button type="submit" id="login-submit" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-3 rounded-xl shadow-md transition">כניסה</button>
+        <button type="button" onclick="showExternalRequestPage(true)" class="w-full text-xs text-sky-700 font-bold hover:underline pt-1">בקשה חד-פעמית למטבח (למורים מחוץ לצוות)</button>
+    </form>
+</div>
+
+<!-- Header Navigation -->
+<header class="bg-amber-100/90 border-b border-amber-200 sticky top-0 z-50 backdrop-blur-md shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-400 p-2.5 rounded-2xl shadow-sm text-gray-800">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#logo-fork-knife"/></svg>
+            </div>
+            <div>
+                <h1 class="text-3xl font-bold font-handwriting tracking-wide text-gray-800 leading-none">מטבח משלב</h1>
+                <p class="text-xs text-gray-600 mt-0.5">ניהול, מלאי, מתכונים ותקשורת צוות</p>
+            </div>
+        </div>
+
+        <!-- Operating Months Indicator -->
+        <div id="season-status-badge" class="text-xs px-3 py-1.5 rounded-xl font-bold border flex items-center gap-1.5 shadow-xs">
+            <!-- Dynamic status -->
+        </div>
+
+        <!-- User Switcher -->
+        <div class="flex items-center gap-2 bg-white/80 p-1.5 px-3 rounded-xl border border-amber-200 shadow-xs">
+            <i data-lucide="user-check" class="w-4 h-4 text-amber-700"></i>
+            <span class="text-xs font-medium text-gray-600">מחוברת כעת:</span>
+            <strong id="logged-user-label" class="text-xs text-amber-900"></strong>
+            <select id="user-selector" onchange="changeCurrentUser(this.value)" class="hidden bg-transparent text-xs font-bold text-amber-900 focus:outline-none cursor-pointer">
+                <option value="יעלי (מנהלת)">יעלי (מנהלת המטבח)</option>
+                <option value="שולי">שולי</option>
+                <option value="טליה">טליה</option>
+                <option value="עדי">עדי</option>
+                <option value="תמי">תמי</option>
+                <option value="מיכל">מיכל</option>
+                <option value="מיה">מיה</option>
+            </select>
+            <button onclick="openQrModal()" title="ברקוד לפתיחת האפליקציה" class="text-amber-800 hover:text-amber-950 p-1"><i data-lucide="qr-code" class="w-4 h-4"></i></button>
+            <button onclick="logout()" class="text-xs text-rose-600 font-bold hover:underline border-r border-amber-200 pr-2 mr-1">יציאה</button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex flex-wrap gap-2 w-full md:w-auto">
+            <button onclick="switchTab('recipes')" id="tab-recipes" class="nav-btn bg-amber-300 text-amber-950 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="book-open" class="w-4 h-4"></i> מתכונים
+            </button>
+            <button onclick="switchTab('inventory')" id="tab-inventory" class="nav-btn bg-white hover:bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="boxes" class="w-4 h-4"></i> מלאי
+            </button>
+            <button onclick="switchTab('chat')" id="tab-chat" class="nav-btn bg-white hover:bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="message-square" class="w-4 h-4"></i> צ'אט צוות
+            </button>
+            <button onclick="switchTab('teacher-space')" id="tab-teacher-space" class="nav-btn bg-white hover:bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="notebook" class="w-4 h-4"></i> אזור אישי ותכנון
+            </button>
+            <button onclick="switchTab('external-link')" id="tab-external-link" class="nav-btn bg-white hover:bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="link" class="w-4 h-4"></i> קישור לבקשות מחוץ
+            </button>
+            <button onclick="switchTab('manager')" id="tab-manager" class="nav-btn bg-rose-200 hover:bg-rose-300 text-rose-950 font-semibold px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="shield" class="w-4 h-4"></i> ניהול ליעלי <span id="ext-badge" class="hidden bg-rose-600 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5"></span>
+            </button>
+        </nav>
+    </div>
+</header>
+
+<!-- Standalone Request Form for Outside Users -->
+<div id="external-request-page" class="hidden max-w-xl mx-auto my-8 p-6 bg-white rounded-3xl shadow-xl border border-amber-200 space-y-6">
+    <button id="ext-back-btn" onclick="leaveExternalPage()" class="hidden text-xs text-gray-600 hover:underline flex items-center gap-1"><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> חזרה</button>
+    <div class="text-center space-y-2 border-b border-gray-100 pb-4">
+        <div class="inline-block p-3 bg-amber-100 rounded-full text-amber-800 mb-1">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#logo-fork-knife"/></svg>
+        </div>
+        <h2 class="text-3xl font-bold font-handwriting text-gray-800">טופס בקשת שימוש חד-פעמי במטבח המשולב</h2>
+        <p class="text-xs text-gray-600">מיועד למורים מצוות בית הספר החיצוני, חוגים או פעילויות מיוחדות (פעיל בספטמבר-יוני)</p>
+    </div>
+
+    <form id="public-external-form" onsubmit="handlePublicExternalSubmit(event)" class="space-y-4">
+        <div>
+            <label class="block text-xs font-bold mb-1 text-gray-700">שם המורה / הגורם המבקש:</label>
+            <input type="text" id="pub-ext-name" required placeholder="הכנס שם מלא" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-xs font-bold mb-1 text-gray-700">טלפון ליצירת קשר:</label>
+            <input type="tel" id="pub-ext-phone" required placeholder="050-0000000" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-xs font-bold mb-1 text-gray-700">לשם מה אתם צריכים את המטבח? (מטרה / נושא הפעילות):</label>
+            <input type="text" id="pub-ext-reason" placeholder="למשל: פעילות שכבתית / סדנת ניסוי" required class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold mb-1 text-gray-700">תאריך מבוקש: <span id="pub-ext-day" class="text-indigo-600"></span></label>
+                <input type="date" id="pub-ext-date" required onchange="showExtDay(this.value)" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1 text-gray-700">שעות מבוקשות (מתי עד מתי):</label>
+                <input type="text" id="pub-ext-hours" placeholder="09:00 - 10:30" required class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+            </div>
+        </div>
+        <div>
+            <label class="block text-xs font-bold mb-1 text-gray-700">מה אתם צריכים מיעלי? (ציוד, מצרכים, עזרה) ומה אתם מביאים איתכם:</label>
+            <textarea id="pub-ext-details" rows="3" placeholder="פרטו בקצרה..." class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none"></textarea>
+        </div>
+
+        <button type="submit" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-3 rounded-xl shadow-md transition flex justify-center items-center gap-2">
+            <i data-lucide="send" class="w-4 h-4"></i> שלח בקשה ליעלי (מנהלת המטבח)
+        </button>
+    </form>
+
+    <!-- Fallback when the request cannot be delivered automatically -->
+    <div id="ext-fallback" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-3">
+        <p class="text-xs text-amber-950 font-bold">הבקשה נשמרה במכשיר הזה, אבל לא הצלחנו להעביר אותה ליעלי אוטומטית. אנא שלחו אליה את ההודעה הבאה:</p>
+        <textarea id="ext-fallback-text" readonly rows="7" class="w-full border border-amber-300 rounded-xl p-2 text-xs bg-white"></textarea>
+        <div class="flex gap-2">
+            <button type="button" onclick="copyExtFallback()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-2 rounded-xl text-xs transition">העתקת ההודעה</button>
+            <a id="ext-fallback-wa" href="#" target="_blank" rel="noopener" class="flex-1 text-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs transition">שליחה בוואטסאפ</a>
+        </div>
+    </div>
+</div>
+
+<!-- Main Application Container -->
+<main id="app-main" class="max-w-6xl mx-auto px-4 py-6 flex-grow w-full space-y-8">
+
+    <!-- TAB 1: RECIPES -->
+    <section id="section-recipes" class="space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-4">
+            <h2 class="text-3xl font-bold font-handwriting text-gray-800 border-b-2 border-amber-400 pb-1">מאגר מתכונים לימודיים</h2>
+            <div class="flex gap-2 items-center">
+                <input type="text" id="recipe-search" oninput="renderRecipes()" placeholder="חפשי מתכון או מצרך..." class="border border-gray-300 rounded-xl px-4 py-2 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-amber-400 w-56">
+                <button onclick="openAddRecipeModal()" class="bg-amber-400 hover:bg-amber-500 text-amber-950 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i> הוסף מתכון חדש
+                </button>
+            </div>
+        </div>
+
+        <div id="recipes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Recipe Cards dynamic -->
+        </div>
+    </section>
+
+    <!-- TAB 2: INVENTORY -->
+    <section id="section-inventory" class="hidden space-y-6">
+        <div class="flex justify-between items-center border-b-2 border-emerald-400 pb-2">
+            <div>
+                <h2 class="text-3xl font-bold font-handwriting text-gray-800">ניהול ומלאי מצרכים במזווה</h2>
+                <p class="text-xs text-gray-500">ניתן להוסיף, לערוך מידות, כמויות, מיקומים ולהוסיף הערות</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="openSheetView()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> גיליון אקסל
+                </button>
+                <button onclick="openPrintReport()" class="bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i> תצוגת הדפסה
+                </button>
+            </div>
+        </div>
+
+        <!-- Form: Add Order - what to order (NEW) -->
+        <form onsubmit="handleManualOrder(event)" class="bg-amber-50/80 p-4 rounded-2xl border border-amber-200 shadow-xs space-y-3">
+            <h3 class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                <i data-lucide="shopping-cart" class="w-4 h-4 text-amber-600"></i> הוספת הזמנה - מה צריך להזמין
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                <input type="text" id="add-ord-name" required placeholder="שם המצרך להזמנה" class="border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-400 focus:outline-none bg-white">
+                <input type="number" id="add-ord-qty" required step="0.1" min="0" placeholder="כמות" class="border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-400 focus:outline-none bg-white">
+                <input type="text" id="add-ord-unit" required placeholder="יחידת מידה (ק&quot;ג / גרם / יח&quot;ד)" class="border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-400 focus:outline-none bg-white">
+                <select id="add-ord-type" class="border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-400 focus:outline-none bg-white">
+                    <option value="monthly">הזמנה חודשית</option>
+                    <option value="urgent">חריגה ודחופה</option>
+                </select>
+            </div>
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <p class="text-[11px] text-amber-800">ההזמנה תופיע בגיליון האקסל תחת "להזמנה" ובאזור הניהול של יעלי</p>
+                <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-5 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-4 h-4"></i> הוסף להזמנה
+                </button>
+            </div>
+        </form>
+
+        <!-- Form: Add New Inventory Item -->
+        <form onsubmit="handleNewInventoryItem(event)" class="bg-emerald-50/80 p-4 rounded-2xl border border-emerald-200 shadow-xs space-y-3">
+            <h3 class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> הוספת מצרך חדש למזווה
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                <input type="text" id="add-inv-name" required placeholder="שם המצרך (למשל: סוכר חום)" class="border border-emerald-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none bg-white">
+                <input type="number" id="add-inv-qty" required step="0.1" placeholder="כמות" class="border border-emerald-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none bg-white">
+                <input type="text" id="add-inv-unit" required placeholder="יחידת מידה (ק&quot;ג / גרם / יח&quot;ד)" class="border border-emerald-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none bg-white">
+                <input type="text" id="add-inv-location" placeholder="מיקום (מדף א' / מקרר)" class="border border-emerald-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none bg-white">
+                <input type="text" id="add-inv-notes" placeholder="הערות (תוקף, כשרות...)" class="border border-emerald-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none bg-white">
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="check" class="w-4 h-4"></i> הוסף מצרך
+                </button>
+            </div>
+        </form>
+
+        <!-- Inventory Table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-x-auto">
+            <table class="w-full text-right border-collapse">
+                <thead>
+                    <tr class="border-b border-gray-200 bg-emerald-50/60 text-gray-700 text-xs font-bold">
+                        <th class="p-3.5">שם המצרך</th>
+                        <th class="p-3.5 w-24">כמות</th>
+                        <th class="p-3.5 w-28">יחידת מידה</th>
+                        <th class="p-3.5 w-36">מיקום במטבח</th>
+                        <th class="p-3.5">הערות</th>
+                        <th class="p-3.5 text-center w-16">פעולות</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-table-body">
+                    <!-- Inventory Rows dynamic -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- TAB 3: CHAT ROOM -->
+    <section id="section-chat" class="hidden space-y-6 max-w-3xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col h-[560px]">
+            <div class="border-b border-gray-200 pb-3 mb-4 flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-bold font-handwriting text-gray-800 flex items-center gap-2">
+                        <i data-lucide="message-square" class="w-5 h-5 text-amber-500"></i> צ'אט צוות המורות ויעלי
+                    </h2>
+                    <p class="text-xs text-gray-500">תקשורת מהירה, מענה להודעות ועדכונים שוטפים</p>
+                </div>
+                <div class="text-xs bg-amber-100 text-amber-900 font-semibold px-3 py-1 rounded-full">
+                    מזהה פעיל: <span id="chat-active-user-label" class="font-bold underline"></span>
+                </div>
+            </div>
+
+            <div id="chat-messages" class="flex-grow overflow-y-auto space-y-3 p-3 bg-amber-50/30 rounded-xl border border-amber-100 mb-4">
+                <!-- Dynamic Messages -->
+            </div>
+
+            <!-- Reply Notification Banner if replying -->
+            <div id="replying-banner" class="hidden bg-amber-100 border border-amber-300 p-2 rounded-xl text-xs flex justify-between items-center mb-2">
+                <div>עונה להודעה של: <strong id="replying-to-user"></strong></div>
+                <button onclick="cancelReply()" class="text-amber-900 font-bold hover:underline">ביטול</button>
+            </div>
+
+            <form onsubmit="handleSendChatMessage(event)" class="flex gap-2">
+                <input type="text" id="chat-input-text" placeholder="כתבי הודעה לצוות..." required class="flex-grow border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                <button type="submit" class="bg-amber-400 hover:bg-amber-500 text-amber-950 px-6 py-2.5 rounded-xl text-sm font-bold flex items-center gap-1.5 transition shadow-sm">
+                    <span>שלחי</span>
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- TAB 4: TEACHER PERSONAL SPACE (WITH MULTIPLE GROUPS) -->
+    <section id="section-teacher-space" class="hidden space-y-8">
+        <div class="border-b-2 border-indigo-300 pb-3 flex justify-between items-center">
+            <div>
+                <h2 class="text-3xl font-bold font-handwriting text-gray-800">האזור האישי לתכנון - <span id="teacher-space-name-title" class="text-indigo-600"></span></h2>
+                <p class="text-xs text-gray-500">ניהול קבוצות לימוד, תכנון מותאם כמויות ומעקב תלמידים</p>
+            </div>
+            <span class="text-xs bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-medium">פרטי ושמור ל-<span id="teacher-space-badge-name"></span></span>
+        </div>
+
+        <!-- Group Switcher & Management Box -->
+        <div class="bg-indigo-50/80 border border-indigo-200 p-4 rounded-2xl space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-indigo-600 text-white rounded-xl">
+                        <i data-lucide="users" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-indigo-950">בחירת קבוצת לימוד פעילה</h4>
+                        <p class="text-xs text-indigo-700">לכל מורה יכולות להיות כמה קבוצות לימוד</p>
+                    </div>
+                </div>
+
+                <!-- Group Selector -->
+                <div class="flex items-center gap-2">
+                    <select id="active-group-select" onchange="switchActiveGroup(this.value)" class="border border-indigo-300 rounded-xl p-2 text-xs font-bold bg-white text-indigo-900 focus:outline-none">
+                        <!-- Dynamic Options -->
+                    </select>
+                    <button onclick="promptCreateGroup()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> קבוצה חדשה
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Group Info & Student Calculator Notice -->
+            <div id="active-group-details-bar" class="bg-white p-3 rounded-xl border border-indigo-100 flex flex-wrap justify-between items-center text-xs text-indigo-900 gap-2">
+                <div>
+                    קבוצה נבחרת: <strong id="current-group-name-display" class="text-indigo-600 text-sm">--</strong>
+                    <button onclick="renameActiveGroup()" class="mr-2 inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-lg transition">
+                        <i data-lucide="pencil" class="w-3 h-3"></i> שינוי שם
+                    </button>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span>תלמידים בקבוצה: <strong id="current-group-count-display">0</strong></span>
+                    <span class="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg font-medium border border-amber-200">
+                         חישוב כמויות במתכון: <strong>תלמידים + מורה 1</strong> (<span id="calc-total-people">1</span> משתתפים)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3 Main Sections -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- 1. To-Do List -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+                <h3 class="text-xl font-bold font-handwriting text-gray-800 border-b pb-2 flex items-center gap-2">
+                    <i data-lucide="check-square" class="w-5 h-5 text-indigo-500"></i> משימות לביצוע (To-Do)
+                </h3>
+                <div class="flex gap-2">
+                    <input type="text" id="teacher-todo-input" placeholder="הוסיפי משימה..." class="flex-grow border border-gray-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-300 focus:outline-none">
+                    <button onclick="addTeacherTodo()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition">הוסיפי</button>
+                </div>
+                <ul id="teacher-todo-list" class="space-y-2 max-h-72 overflow-y-auto">
+                    <!-- Dynamic items -->
+                </ul>
+            </div>
+
+            <!-- 2. Lesson Plans & Ideas -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+                <h3 class="text-xl font-bold font-handwriting text-gray-800 border-b pb-2 flex items-center gap-2">
+                    <i data-lucide="lightbulb" class="w-5 h-5 text-amber-500"></i> תכנונים ומחשבות לשיעורים
+                </h3>
+                <textarea id="teacher-plans-input" oninput="saveTeacherPlans()" rows="8" placeholder="רשמי כאן רעיונות למתכונים, מערכי שיעור, דגשים לקבוצה זו..." class="w-full border border-gray-300 rounded-xl p-3 text-xs leading-relaxed focus:ring-2 focus:ring-amber-300 focus:outline-none"></textarea>
+            </div>
+
+            <!-- 3. Student Personal Profiles (FOR ACTIVE GROUP) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4 lg:col-span-1">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-xl font-bold font-handwriting text-gray-800 flex items-center gap-2">
+                        <i data-lucide="user-plus" class="w-5 h-5 text-emerald-500"></i> תלמידי הקבוצה ומטרות
+                    </h3>
+                </div>
+
+                <!-- Add Student Form -->
+                <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2">
+                    <input type="text" id="new-student-name" placeholder="שם התלמיד/ה" class="w-full border border-emerald-300 rounded-lg p-2 text-xs focus:outline-none">
+                    <textarea id="new-student-traits" rows="2" placeholder="אפיונים (רגישויות, אלרגיות, צרכים מיוחדים...)" class="w-full border border-emerald-300 rounded-lg p-2 text-xs focus:outline-none"></textarea>
+                    <textarea id="new-student-goals" rows="2" placeholder="מטרות ויעדים אישיים איתו/ה..." class="w-full border border-emerald-300 rounded-lg p-2 text-xs focus:outline-none"></textarea>
+                    <button onclick="addStudentCard()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 rounded-lg text-xs font-bold transition">הוסף לקבוצה הפעילה</button>
+                </div>
+
+                <!-- List of Students -->
+                <div id="students-cards-container" class="space-y-3 max-h-80 overflow-y-auto pt-2">
+                    <!-- Dynamic Student Cards -->
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- TAB 5: EXTERNAL LINK GENERATOR -->
+    <section id="section-external-link" class="hidden space-y-6 max-w-2xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-5 text-center">
+            <div class="p-3 bg-sky-100 text-sky-800 rounded-full inline-block">
+                <i data-lucide="share-2" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-3xl font-bold font-handwriting text-gray-800">קישור לבקשות מורים חיצוניים</h2>
+            <p class="text-xs text-gray-600 leading-relaxed">
+                מורים חיצוניים שאינם חלק מצוות המטבח יכולים להגיש בקשה לשימוש חד-פעמי במטבח דרך טופס זה (פעיל בחודשים ספטמבר-יוני).
+            </p>
+
+            <div class="bg-sky-50 border border-sky-200 p-4 rounded-xl space-y-3">
+                <label class="block text-xs font-bold text-sky-900">שתפי את הקישור הבא (בוואטסאפ / במייל):</label>
+                <div class="flex gap-2">
+                    <input type="text" id="shareable-link-input" readonly value="" class="flex-grow border border-sky-300 rounded-xl p-2.5 text-xs bg-white text-gray-700 font-mono">
+                    <button onclick="copyShareableLink()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-sm transition flex items-center gap-1">
+                        <i data-lucide="copy" class="w-4 h-4"></i> העתק
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button onclick="openExternalPreview()" class="text-xs text-sky-700 hover:underline flex items-center justify-center gap-1 mx-auto">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i> לתצוגה מקדימה של הטופס החיצוני
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 6: MANAGER DASHBOARD (YAELI) + UPDATED BUDGET -->
+    <section id="section-manager" class="hidden space-y-8">
+        <div class="border-b-2 border-rose-400 pb-2 flex justify-between items-center">
+            <h2 class="text-3xl font-bold font-handwriting text-gray-800">אזור ניהול - יעלי</h2>
+            <span class="tag-badge bg-rose-100 text-rose-800 border border-rose-300">ניהול מרוכז</span>
+        </div>
+
+        <!-- BUDGET & PETTY CASH MANAGEMENT BOX -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-6">
+            <div class="flex justify-between items-center border-b pb-3">
+                <div>
+                    <h3 class="text-2xl font-bold font-handwriting text-gray-800 flex items-center gap-2">
+                        <i data-lucide="wallet" class="w-6 h-6 text-emerald-600"></i> ניהול תקציב חודשי, שנתי וקופה קטנה
+                    </h3>
+                    <p class="text-xs text-gray-500">תקציב חודשי: 800 ₪ + קופה קטנה: 200 ₪ (סה"כ 1,000 ₪ לחודש) | תקציב שנתי (10 חודשי פעילות): 10,000 ₪</p>
+                </div>
+            </div>
+
+            <!-- Budget Overview Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl space-y-1">
+                    <span class="text-xs font-bold text-emerald-800">תקציב חודשי רגיל</span>
+                    <div class="text-2xl font-bold text-emerald-900">800 ₪</div>
+                    <div class="text-[11px] text-emerald-700">ניצול בתקציב הרגיל: <span id="monthly-spent-label" class="font-bold">0</span> ₪</div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl space-y-1">
+                    <span class="text-xs font-bold text-amber-800">קופה קטנה (נפרדת)</span>
+                    <div class="text-2xl font-bold text-amber-900">200 ₪</div>
+                    <div class="text-[11px] text-amber-700">יתרה בקופה קטנה: <span id="petty-cash-left-label" class="font-bold">200</span> ₪</div>
+                </div>
+                <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-xl space-y-1">
+                    <span class="text-xs font-bold text-indigo-800">תקציב שנתי כולל (ספט'-יוני)</span>
+                    <div class="text-2xl font-bold text-indigo-900">10,000 ₪</div>
+                    <div class="text-[11px] text-indigo-700">סה"כ הוצאות השנה: <span id="yearly-spent-label" class="font-bold">0</span> ₪</div>
+                </div>
+            </div>
+
+            <!-- Add Expense Form -->
+            <form onsubmit="handleAddExpense(event)" class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                <h4 class="text-xs font-bold text-gray-700">רישום הוצאה חדשה:</h4>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <input type="text" id="expense-title" placeholder="תיאור ההוצאה" required class="border border-gray-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                    <input type="number" id="expense-amount" placeholder="סכום ב-₪" required step="0.1" class="border border-gray-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                    <select id="expense-type" class="border border-gray-300 rounded-lg p-2 text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                        <option value="regular">מסגרת רגילה (800 ₪)</option>
+                        <option value="petty">קופה קטנה (200 ₪)</option>
+                    </select>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-xs transition">רשום הוצאה</button>
+                </div>
+            </form>
+
+            <!-- Expenses Log Table -->
+            <div class="space-y-2">
+                <h4 class="text-xs font-bold text-gray-700">יומן הוצאות:</h4>
+                <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-xl">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-gray-100 text-gray-700">
+                            <tr>
+                                <th class="p-2">תאריך</th>
+                                <th class="p-2">תיאור</th>
+                                <th class="p-2">סוג הוצאה</th>
+                                <th class="p-2">סכום</th>
+                                <th class="p-2 text-center">מחיקה</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenses-table-body">
+                            <!-- Dynamic expenses -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- External Requests & Orders Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- External Requests Box -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+                <h3 class="text-xl font-bold font-handwriting text-gray-800 border-b border-gray-100 pb-3 flex items-center gap-2">
+                    <i data-lucide="clock" class="w-5 h-5 text-sky-600"></i> בקשות לשימוש חד-פעמי
+                </h3>
+                <div id="external-requests-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                    <!-- Dynamic external requests -->
+                </div>
+            </div>
+
+            <!-- Consolidated Orders -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
+                <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                    <h3 class="text-xl font-bold font-handwriting text-gray-800 flex items-center gap-2">
+                        <i data-lucide="shopping-cart" class="w-5 h-5 text-amber-600"></i> הזמנות מורות (חודשי וחריג)
+                    </h3>
+                    <button onclick="clearAllOrders()" class="text-xs text-rose-600 hover:underline">ניקוי היסטוריה</button>
+                </div>
+
+                <div id="orders-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                    <!-- Orders List Dynamic -->
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+</main>
+
+<!-- MODAL: Add Custom / Google Recipe -->
+<div id="add-recipe-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden flex justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto border border-gray-100">
+        <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+            <h3 class="text-2xl font-bold font-handwriting text-gray-800">הוספת מתכון חדש</h3>
+            <button onclick="closeModal('add-recipe-modal')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <form onsubmit="handleAddNewRecipe(event)" class="space-y-3">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">סוג מתכון:</label>
+                <select id="recipe-source-type" onchange="toggleRecipeSourceType(this.value)" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs bg-white focus:outline-none">
+                    <option value="custom">מתכון אישי (הזנת מצרכים מלאה)</option>
+                    <option value="google">מתכון מהרשת / גוגל (קישור ושם)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">שם המתכון:</label>
+                <input type="text" id="new-rec-title" required placeholder="למשל: עוגת שוקולד משגעת" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">זמן הכנה:</label>
+                    <input type="text" id="new-rec-time" placeholder="30 דקות" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">בסיס מנות (אנשים):</label>
+                    <input type="number" id="new-rec-portions" value="10" min="1" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs focus:outline-none">
+                </div>
+            </div>
+
+            <!-- Google Recipe Link Field -->
+            <div id="google-link-container" class="hidden">
+                <label class="block text-xs font-bold text-gray-700 mb-1">קישור למתכון (גוגל / רשת):</label>
+                <input type="url" id="new-rec-link" placeholder="https://www.example.com/recipe" class="w-full border border-gray-300 rounded-xl p-2.5 text-xs focus:outline-none">
+                <p class="text-[10px] text-gray-500 mt-0.5">רק שם המתכון שכתבת למעלה יוצג במערכת ויהפוך לקישור בלחיצה!</p>
+            </div>
+
+            <!-- Custom Recipe Ingredients Section -->
+            <div id="custom-ingredients-container" class="space-y-2 border-t pt-2">
+                <label class="block text-xs font-bold text-gray-700">מצרכים נדרשים (לבסיס המנות):</label>
+                <div id="ingredients-inputs-list" class="space-y-2">
+                    <div class="flex gap-2">
+                        <input type="text" placeholder="שם מצרך (למשל: קמח)" class="ing-name flex-grow border border-gray-300 rounded-lg p-2 text-xs">
+                        <input type="number" step="0.1" placeholder="כמות" class="ing-qty w-20 border border-gray-300 rounded-lg p-2 text-xs">
+                        <input type="text" placeholder="יחידה (ק&quot;ג/יח&quot;ד)" class="ing-unit w-24 border border-gray-300 rounded-lg p-2 text-xs">
+                    </div>
+                </div>
+                <button type="button" onclick="addIngredientInputRow()" class="text-xs text-amber-700 font-bold hover:underline">+ הוסף מצרך נוסף</button>
+            </div>
+
+            <button type="submit" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-3 rounded-xl text-xs transition shadow-sm mt-2">
+                שמור מתכון במאגר
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: Stock Check -->
+<div id="stock-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden flex justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto border border-gray-100">
+        <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+            <div>
+                <h3 id="modal-recipe-title" class="text-2xl font-bold font-handwriting text-gray-800">בדוק מלאי מתכון</h3>
+                <p id="modal-portion-calc-info" class="text-xs text-indigo-600 font-semibold mt-0.5"></p>
+            </div>
+            <button onclick="closeModal('stock-modal')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+
+        <div id="stock-check-results" class="space-y-3">
+            <!-- Dynamic calculated items -->
+        </div>
+
+        <div class="border-t border-gray-100 pt-4 space-y-3">
+            <h4 class="font-bold text-xs text-gray-700">שליחת חוסרים ליעלי:</h4>
+            <div class="flex flex-col gap-2">
+                <button onclick="submitOrder('monthly')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 p-3 rounded-xl text-xs text-right flex items-center justify-between transition font-medium">
+                    <span>הוסף להזמנה החודשית הבאה</span>
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+
+                <button onclick="submitOrder('urgent')" class="bg-rose-50 hover:bg-rose-100 text-rose-950 border border-rose-300 p-3 rounded-xl text-xs text-right flex items-center justify-between transition font-semibold">
+                    <span>בקשת הזמנה חריגה ודחופה</span>
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Inventory & Order Report - preview / print (NEW) -->
+<div id="print-report-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden flex justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto border border-gray-100">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-gray-100 pb-3">
+            <h3 class="text-2xl font-bold font-handwriting text-gray-800">דוח מלאי והזמנות</h3>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="printInventoryReport()" class="bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i> הדפסה
+                </button>
+                <button onclick="openSheetView()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> גיליון אקסל
+                </button>
+                <button onclick="closeModal('print-report-modal')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+        </div>
+        <div id="print-report-preview"></div>
+    </div>
+</div>
+
+<!-- MODAL: QR code to open the app (NEW) -->
+<div id="qr-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden flex justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 border border-gray-100 text-center">
+        <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+            <h3 class="text-2xl font-bold font-handwriting text-gray-800">ברקוד לפתיחת האפליקציה</h3>
+            <button onclick="closeModal('qr-modal')" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <p class="text-xs text-gray-600">מצלמים עם המצלמה של הטלפון (או של המחשב) והאפליקציה נפתחת</p>
+        <div id="qr-box" class="bg-white p-2 rounded-xl border border-gray-200 inline-block"></div>
+        <div class="space-y-1 text-right">
+            <label class="block text-[11px] font-bold text-gray-600">כתובת האפליקציה (אם הברקוד לא מתאים, הדביקי כאן את כתובת האתר שלך ולחצי "עדכון"):</label>
+            <div class="flex gap-2">
+                <input type="text" id="qr-link-input" dir="ltr" placeholder="https://..." class="flex-grow border border-gray-300 rounded-xl p-2 text-[11px] bg-gray-50 text-gray-700 font-mono">
+                <button onclick="updateQrLink()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 rounded-xl text-xs transition">עדכון</button>
+                <button onclick="copyQrLink()" class="bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold px-3 rounded-xl text-xs transition">העתק</button>
+            </div>
+        </div>
+        <button onclick="installApp()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs transition flex justify-center items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> התקנה כאפליקציה במכשיר
+        </button>
+        <div id="install-help" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-[11px] text-indigo-950 text-right space-y-1">
+            <div><strong>אייפון (ספארי):</strong> כפתור השיתוף, ואז "הוסף למסך הבית".</div>
+            <div><strong>אנדרואיד (כרום):</strong> תפריט ⋮, ואז "התקנת אפליקציה" או "הוספה למסך הבית".</div>
+            <div><strong>מחשב (כרום / אדג'):</strong> סמל ההתקנה בצד שורת הכתובת, או תפריט ⋮ ואז "התקנת האפליקציה".</div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg hidden" style="z-index:200"></div>
+
+<!-- IN-APP SPREADSHEET PAGE (NEW) -->
+<div id="sheet-view" class="fixed inset-0 bg-gray-100 hidden flex flex-col z-50">
+    <div class="bg-amber-100 border-b border-amber-200 px-4 py-3 flex flex-wrap justify-between items-center gap-2 shadow-sm">
+        <div class="flex items-center gap-2">
+            <div class="bg-emerald-600 text-white p-2 rounded-xl"><i data-lucide="file-spreadsheet" class="w-5 h-5"></i></div>
+            <div>
+                <h3 class="text-2xl font-bold font-handwriting text-gray-800 leading-none">גיליון מלאי והזמנות</h3>
+                <p class="text-[11px] text-gray-600">מתעדכן אוטומטית מהמלאי ומהזמנות המורות</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="printCurrentSheet()" class="bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-4 h-4"></i> הדפסה
+            </button>
+            <button onclick="closeSheetView()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                <i data-lucide="arrow-right" class="w-4 h-4"></i> חזרה לאפליקציה
+            </button>
+        </div>
+    </div>
+    <div id="sheet-grid" class="flex-grow overflow-auto p-3"></div>
+    <div class="bg-gray-200 border-t border-gray-300 px-3 py-2 flex gap-2">
+        <button id="sheet-tab-order" onclick="switchSheetTab('order')" class="px-4 py-1.5 rounded-t-lg text-xs font-bold border border-gray-300">להזמנה</button>
+        <button id="sheet-tab-inv" onclick="switchSheetTab('inv')" class="px-4 py-1.5 rounded-t-lg text-xs font-bold border border-gray-300">מלאי</button>
+    </div>
+</div>
+
+<!-- Hidden area used only when printing (NEW) -->
+<div id="print-area"></div>
+
+<!-- JAVASCRIPT LOGIC -->
+<script>
+    const defaultRecipes = [
+        {
+            id: 1,
+            title: "עוגת תפוזים בסיסית לשיעור אפייה",
+            basePortions: 10,
+            time: "45 דקות",
+            tags: ["פרווה", "קל להכנה"],
+            type: "custom",
+            link: "",
+            ingredients: [
+                { name: "קמח", qty: 0.5, unit: 'ק"ג' },
+                { name: "סוכר", qty: 250, unit: "גרם" },
+                { name: "ביצים", qty: 6, unit: 'יח"ד' },
+                { name: "שמן", qty: 0.5, unit: "ליטר" },
+                { name: "מיץ תפוזים", qty: 0.5, unit: "ליטר" }
+            ]
+        },
+        {
+            id: 2,
+            title: "פסטה ברוטב עגבניות ובזיליקום",
+            basePortions: 10,
+            time: "30 דקות",
+            tags: ["חלבי", "איטלקי"],
+            type: "custom",
+            link: "",
+            ingredients: [
+                { name: "פסטה", qty: 2, unit: "חבילה" },
+                { name: "רסק עגבניות", qty: 3, unit: 'יח"ד' },
+                { name: "שמן זית", qty: 0.3, unit: "ליטר" },
+                { name: "שום", qty: 1, unit: "חבילה" },
+                { name: "גבינה צהובה", qty: 250, unit: "גרם" }
+            ]
+        }
+    ];
+
+    const defaultInventory = [
+        { id: 101, name: "קמח", qty: 5, unit: 'ק"ג', location: "מזווה מדף א'", notes: "פרווה, שמור בשקית אטומה" },
+        { id: 102, name: "סוכר", qty: 2, unit: 'ק"ג', location: "מזווה מדף א'", notes: "" },
+        { id: 103, name: "ביצים", qty: 30, unit: 'יח"ד', location: "מקרר מרכזי", notes: "תוקף עד סוף החודש" },
+        { id: 104, name: "שמן", qty: 3, unit: "ליטר", location: "ארון מדף ג'", notes: "" },
+        { id: 105, name: "פסטה", qty: 1, unit: "חבילה", location: "מזווה מדף ב'", notes: "חיטה מלאה" }
+    ];
+
+    const defaultChat = [
+        { id: 1, sender: "יעלי (מנהלת)", text: "שלום לכולן! נא לעדכן אותי לגבי חוסרים לשיעורי שבוע הבא.", time: "09:00", replyTo: null, reactions: {} },
+        { id: 2, sender: "שולי", text: "היי יעלי, הכנסתי בקשה להזמנה חודשית לקמח וסוכר.", time: "09:15", replyTo: null, reactions: { '❤️': ['יעלי (מנהלת)'] } }
+    ];
+
+    // Global State
+    let recipes = JSON.parse(localStorage.getItem('kitchen_recipes')) || defaultRecipes;
+    let inventory = JSON.parse(localStorage.getItem('kitchen_inventory')) || defaultInventory;
+    let orders = JSON.parse(localStorage.getItem('kitchen_orders')) || [];
+    let externalRequests = JSON.parse(localStorage.getItem('kitchen_ext_reqs')) || [];
+    let chatMessages = JSON.parse(localStorage.getItem('kitchen_chat')) || defaultChat;
+    let expenses = JSON.parse(localStorage.getItem('kitchen_expenses')) || [];
+    let recipeNotes = JSON.parse(localStorage.getItem('kitchen_recipe_notes')) || {}; // id -> string (legacy) or array of {id, author, text, date}
+
+    let currentUser = localStorage.getItem('kitchen_current_user') || "יעלי (מנהלת)";
+    let activeGroupId = null;
+    let currentActiveRecipe = null;
+    let calculatedMissingItems = [];
+    let replyingToMessageId = null;
+    let authUser = null; // the logged-in teacher (NEW)
+    let loginMode = 'login'; // 'login' or 'reset' (NEW)
+    const MANAGER_NAME = "יעלי (מנהלת)";
+    // The app address (used by the QR code and the external-requests link).
+    // A saved address (entered in the QR window) wins; on the Claude page it is the Claude link; elsewhere it is the site's own address.
+    function getAppUrl() {
+        let saved = null;
+        try { saved = localStorage.getItem('kitchen_app_url'); } catch (e) {}
+        if (saved) return saved;
+        return (/claude/i.test(location.hostname) || !/^https?:$/.test(location.protocol))
+            ? "https://netlify.app/artifact/3uoZxvyeagfLw8VN94aZyG"
+            : location.origin + location.pathname;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        checkSeasonStatus();
+        setupAppIcons();
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('mode') === 'request') {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('app-main').classList.add('hidden');
+            document.querySelector('header').classList.add('hidden');
+            document.getElementById('external-request-page').classList.remove('hidden');
+        } else {
+            document.getElementById('user-selector').value = currentUser;
+            updateUserUI();
+            renderRecipes();
+            renderInventory();
+            renderChat();
+            renderOrders();
+            renderExternalRequests();
+            renderExpenses();
+            loadTeacherGroups();
+
+            const shareUrl = getAppUrl() + '?mode=request';
+            document.getElementById('shareable-link-input').value = shareUrl;
+            initAuth();
+        }
+        lucide.createIcons();
+    });
+
+    // --- AUTHENTICATION (NEW) ---
+    function getAccounts() {
+        try { return JSON.parse(localStorage.getItem('kitchen_accounts')) || {}; } catch (e) { return {}; }
+    }
+
+    async function hashPass(name, pass) {
+        const raw = 'kitchen|' + name + '|' + pass;
+        if (window.crypto && crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        let h = 0;
+        for (const c of raw) { h = ((h << 5) - h + c.charCodeAt(0)) | 0; }
+        return 'f' + h;
+    }
+
+    function getEmails() {
+        try { return JSON.parse(localStorage.getItem('kitchen_emails')) || {}; } catch (e) { return {}; }
+    }
+
+    function isValidEmail(s) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+    }
+
+    // "Stay logged in" keeps the session in localStorage; otherwise only until the browser/tab is closed
+    function getSession() {
+        try { return sessionStorage.getItem('kitchen_session') || localStorage.getItem('kitchen_session'); } catch (e) { return null; }
+    }
+
+    function setSession(name, remember) {
+        try {
+            if (remember) { localStorage.setItem('kitchen_session', name); sessionStorage.removeItem('kitchen_session'); }
+            else { sessionStorage.setItem('kitchen_session', name); localStorage.removeItem('kitchen_session'); }
+        } catch (e) { console.warn(e); }
+    }
+
+    function clearSession() {
+        try { sessionStorage.removeItem('kitchen_session'); localStorage.removeItem('kitchen_session'); } catch (e) {}
+    }
+
+    function setLoginMode(m) {
+        loginMode = m;
+        updateLoginMode();
+    }
+
+    function initAuth() {
+        const sel = document.getElementById('user-selector');
+        const names = Array.from(sel.options).map(o => o.value);
+        document.getElementById('login-name').innerHTML = Array.from(sel.options).map(o => `<option value="${o.value}">${o.text}</option>`).join('');
+        const s = getSession();
+        if (s && names.includes(s) && getAccounts()[s]) {
+            applyLoggedInUser(s);
+        } else {
+            showLogin();
+        }
+    }
+
+    function showLogin() {
+        loginMode = 'login';
+        document.getElementById('login-email').value = '';
+        document.getElementById('login-remember').checked = false;
+        document.getElementById('login-pass').value = '';
+        document.getElementById('login-pass2').value = '';
+        document.getElementById('login-error').innerText = '';
+        document.getElementById('login-overlay').style.display = 'flex';
+        applyRoleUI();
+        updateLoginMode();
+    }
+
+    function updateLoginMode() {
+        const name = document.getElementById('login-name').value;
+        const isNew = !getAccounts()[name];
+        const hasEmail = !!getEmails()[name];
+        if (isNew || !hasEmail) loginMode = 'login';
+        const reset = loginMode === 'reset';
+        const needEmail = reset || isNew || !hasEmail;
+        const needConfirm = reset || isNew;
+
+        document.getElementById('login-email-box').classList.toggle('hidden', !needEmail);
+        document.getElementById('login-email').required = needEmail;
+        document.getElementById('login-confirm-box').classList.toggle('hidden', !needConfirm);
+        document.getElementById('login-pass2').required = needConfirm;
+        document.getElementById('login-pass').autocomplete = needConfirm ? 'new-password' : 'current-password';
+        document.getElementById('login-forgot-btn').classList.toggle('hidden', isNew || !hasEmail || reset);
+        document.getElementById('login-back-btn').classList.toggle('hidden', !reset);
+
+        document.getElementById('login-subtitle').innerText = reset
+            ? 'שחזור סיסמה - הקלידי את המייל שרשמת ובחרי סיסמה חדשה'
+            : isNew ? 'כניסה ראשונה - הכניסי מייל ובחרי לעצמך סיסמה אישית'
+            : !hasEmail ? 'הוסיפי מייל לשחזור סיסמה (פעם אחת) והקלידי את הסיסמה שלך'
+            : 'הקלידי את הסיסמה שלך';
+        document.getElementById('login-email-label').innerText = reset ? 'המייל שרשמת בכניסה הראשונה:' : 'אימייל (לשחזור סיסמה):';
+        document.getElementById('login-pass-label').innerText = needConfirm ? 'סיסמה חדשה (לפחות 4 תווים):' : 'סיסמה:';
+        document.getElementById('login-submit').innerText = reset ? 'קביעת סיסמה חדשה והתחברות' : isNew ? 'צור חשבון והיכנסי' : 'כניסה';
+        document.getElementById('login-error').innerText = '';
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const name = document.getElementById('login-name').value;
+        const pass = document.getElementById('login-pass').value;
+        const remember = document.getElementById('login-remember').checked;
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const errEl = document.getElementById('login-error');
+        const accounts = getAccounts();
+        const emails = getEmails();
+        const isNew = !accounts[name];
+
+        if (loginMode === 'reset') {
+            if (!emails[name] || emails[name] !== email) { errEl.innerText = 'המייל אינו תואם למייל שנרשם בחשבון הזה'; return; }
+            const pass2 = document.getElementById('login-pass2').value;
+            if (pass.length < 4) { errEl.innerText = 'הסיסמה צריכה להכיל לפחות 4 תווים'; return; }
+            if (pass !== pass2) { errEl.innerText = 'הסיסמאות אינן זהות'; return; }
+            accounts[name] = await hashPass(name, pass);
+            localStorage.setItem('kitchen_accounts', JSON.stringify(accounts));
+            loginMode = 'login';
+            setSession(name, remember);
+            applyLoggedInUser(name);
+            return;
+        }
+
+        if (isNew) {
+            const pass2 = document.getElementById('login-pass2').value;
+            if (!isValidEmail(email)) { errEl.innerText = 'כתובת המייל אינה תקינה'; return; }
+            if (pass.length < 4) { errEl.innerText = 'הסיסמה צריכה להכיל לפחות 4 תווים'; return; }
+            if (pass !== pass2) { errEl.innerText = 'הסיסמאות אינן זהות'; return; }
+            accounts[name] = await hashPass(name, pass);
+            emails[name] = email;
+            localStorage.setItem('kitchen_accounts', JSON.stringify(accounts));
+            localStorage.setItem('kitchen_emails', JSON.stringify(emails));
+        } else {
+            const h = await hashPass(name, pass);
+            if (h !== accounts[name]) { errEl.innerText = 'סיסמה שגויה'; return; }
+            if (!emails[name]) {
+                if (!isValidEmail(email)) { errEl.innerText = 'כתובת המייל אינה תקינה'; return; }
+                emails[name] = email;
+                localStorage.setItem('kitchen_emails', JSON.stringify(emails));
+            }
+        }
+        setSession(name, remember);
+        applyLoggedInUser(name);
+    }
+
+    function applyLoggedInUser(name) {
+        authUser = name;
+        document.getElementById('user-selector').value = name;
+        document.getElementById('logged-user-label').innerText = name;
+        changeCurrentUser(name);
+        document.getElementById('login-overlay').style.display = 'none';
+        renderChat();
+        renderRecipes();
+        applyRoleUI();
+    }
+
+    function logout() {
+        authUser = null;
+        clearSession();
+        showLogin();
+    }
+
+    function applyRoleUI() {
+        const show = authUser === MANAGER_NAME;
+        const btn = document.getElementById('tab-manager');
+        if (btn) btn.style.display = show ? '' : 'none';
+        if (show) { updateExtBadge(); startInboxWatch(); }
+        const sec = document.getElementById('section-manager');
+        if (!show && sec && !sec.classList.contains('hidden')) switchTab('recipes');
+    }
+
+    function isYaeli() {
+        return currentUser === MANAGER_NAME;
+    }
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function checkSeasonStatus() {
+        const currentMonth = new Date().getMonth() + 1;
+        const badge = document.getElementById('season-status-badge');
+       
+        if (currentMonth === 7 || currentMonth === 8) {
+            badge.className = "text-xs px-3 py-1.5 rounded-xl font-bold border flex items-center gap-1.5 shadow-xs bg-rose-100 text-rose-900 border-rose-300";
+            badge.innerHTML = `<i data-lucide="sun" class="w-4 h-4 text-rose-600"></i> חופשת קיץ (יולי-אוגוסט)`;
+        } else {
+            badge.className = "text-xs px-3 py-1.5 rounded-xl font-bold border flex items-center gap-1.5 shadow-xs bg-emerald-100 text-emerald-900 border-emerald-300";
+            badge.innerHTML = `<i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i> מטבח פעיל (ספטמבר-יוני)`;
+        }
+    }
+
+    function saveState() {
+        localStorage.setItem('kitchen_recipes', JSON.stringify(recipes));
+        localStorage.setItem('kitchen_inventory', JSON.stringify(inventory));
+        localStorage.setItem('kitchen_orders', JSON.stringify(orders));
+        localStorage.setItem('kitchen_ext_reqs', JSON.stringify(externalRequests));
+        localStorage.setItem('kitchen_chat', JSON.stringify(chatMessages));
+        localStorage.setItem('kitchen_expenses', JSON.stringify(expenses));
+        localStorage.setItem('kitchen_recipe_notes', JSON.stringify(recipeNotes));
+    }
+
+    function changeCurrentUser(name) {
+        if (authUser && name !== authUser) return; // a logged-in teacher cannot switch to another account
+        currentUser = name;
+        localStorage.setItem('kitchen_current_user', name);
+        updateUserUI();
+        loadTeacherGroups();
+    }
+
+    function updateUserUI() {
+        document.getElementById('chat-active-user-label').innerText = currentUser;
+        document.getElementById('teacher-space-name-title').innerText = currentUser;
+        document.getElementById('teacher-space-badge-name').innerText = currentUser;
+    }
+
+    function switchTab(tabName) {
+        if (tabName === 'manager' && authUser !== MANAGER_NAME) return; // only Yaeli can open the manager area
+        if (tabName === 'manager') { renderExternalRequests(); setTimeout(markExtSeen, 0); }
+        ['recipes', 'inventory', 'chat', 'teacher-space', 'external-link', 'manager'].forEach(tab => {
+            const el = document.getElementById(`section-${tab}`);
+            const btn = document.getElementById(`tab-${tab}`);
+            if (el) el.classList.add('hidden');
+            if (btn) btn.className = "nav-btn bg-white hover:bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition";
+        });
+
+        document.getElementById(`section-${tabName}`).classList.remove('hidden');
+        const activeBtn = document.getElementById(`tab-${tabName}`);
+       
+        if (tabName === 'manager') {
+            activeBtn.className = "nav-btn bg-rose-300 text-rose-950 font-semibold px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition";
+        } else {
+            activeBtn.className = "nav-btn bg-amber-300 text-amber-950 font-semibold px-4 py-2 rounded-xl text-sm flex items-center gap-2 shadow-sm transition";
+        }
+    }
+
+    // --- INVENTORY MANAGEMENT ---
+    function renderInventory() {
+        const tbody = document.getElementById('inventory-table-body');
+        tbody.innerHTML = '';
+
+        inventory.forEach((item, index) => {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b border-gray-100 hover:bg-gray-50/50 text-xs';
+            tr.innerHTML = `
+                <td class="p-3 font-bold text-gray-800">${item.name}</td>
+                <td class="p-2">
+                    <input type="number" value="${item.qty}" step="0.1" onchange="updateInventoryField(${index}, 'qty', this.value)" class="w-20 border border-gray-300 rounded-lg p-1 text-center font-semibold focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                </td>
+                <td class="p-2">
+                    <input type="text" value="${item.unit}" onchange="updateInventoryField(${index}, 'unit', this.value)" class="w-24 border border-gray-300 rounded-lg p-1 focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                </td>
+                <td class="p-2">
+                    <input type="text" value="${item.location || ''}" placeholder="מיקום..." onchange="updateInventoryField(${index}, 'location', this.value)" class="w-full border border-gray-300 rounded-lg p-1 focus:ring-2 focus:ring-emerald-400 focus:outline-none text-gray-700">
+                </td>
+                <td class="p-2">
+                    <input type="text" value="${item.notes || ''}" placeholder="הערות שונות..." onchange="updateInventoryField(${index}, 'notes', this.value)" class="w-full border border-gray-300 rounded-lg p-1 focus:ring-2 focus:ring-emerald-400 focus:outline-none text-gray-600">
+                </td>
+                <td class="p-3 text-center">
+                    <button onclick="deleteInventoryItem(${index})" class="text-rose-500 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+        lucide.createIcons();
+    }
+
+    function handleNewInventoryItem(e) {
+        e.preventDefault();
+        const name = document.getElementById('add-inv-name').value.trim();
+        const qty = parseFloat(document.getElementById('add-inv-qty').value) || 0;
+        const unit = document.getElementById('add-inv-unit').value.trim();
+        const location = document.getElementById('add-inv-location').value.trim();
+        const notes = document.getElementById('add-inv-notes').value.trim();
+
+        if (!name || !unit) return;
+
+        inventory.unshift({ id: Date.now(), name, qty, unit, location, notes });
+        saveState();
+        renderInventory();
+        e.target.reset();
+    }
+
+    function updateInventoryField(index, field, value) {
+        if (field === 'qty') {
+            inventory[index][field] = parseFloat(value) || 0;
+        } else {
+            inventory[index][field] = value;
+        }
+        saveState();
+    }
+
+    function deleteInventoryItem(index) {
+        inventory.splice(index, 1);
+        saveState();
+        renderInventory();
+    }
+
+    // --- MANUAL ORDER (NEW) ---
+    function handleManualOrder(e) {
+        e.preventDefault();
+        const name = document.getElementById('add-ord-name').value.trim();
+        const qty = parseFloat(document.getElementById('add-ord-qty').value) || 0;
+        const unit = document.getElementById('add-ord-unit').value.trim();
+        const type = document.getElementById('add-ord-type').value;
+        if (!name || !unit) return;
+
+        orders.unshift({
+            id: Date.now(),
+            teacher: currentUser,
+            groupName: '',
+            recipe: 'הוספה ידנית',
+            type: type === 'urgent' ? 'חריגה ודחופה 🚨' : 'הזמנה חודשית',
+            items: [{ name, qty, unit }],
+            date: new Date().toLocaleDateString('he-IL')
+        });
+        saveState();
+        renderOrders();
+        e.target.reset();
+        showToast('נוסף להזמנה: ' + name);
+    }
+
+    // --- QR CODE TO OPEN THE APP (NEW) ---
+    function renderQr(url) {
+        const box = document.getElementById('qr-box');
+        try {
+            const qr = qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            const n = qr.getModuleCount();
+            const m = 4;
+            const size = n + m * 2;
+            let path = '';
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (qr.isDark(r, c)) path += `M${c + m},${r + m}h1v1h-1z`;
+                }
+            }
+            box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" style="width:240px;height:240px;display:block"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${path}" fill="#000000"/></svg>`;
+        } catch (err) {
+            console.warn(err);
+            box.innerHTML = '<p class="text-xs text-rose-600 p-4">לא הצלחנו ליצור את הברקוד כרגע</p>';
+        }
+    }
+
+    function openQrModal() {
+        const url = getAppUrl();
+        document.getElementById('qr-link-input').value = url;
+        renderQr(url);
+        document.getElementById('install-help').classList.add('hidden');
+        document.getElementById('qr-modal').classList.remove('hidden');
+        lucide.createIcons();
+    }
+
+    function updateQrLink() {
+        const v = document.getElementById('qr-link-input').value.trim();
+        try {
+            if (!v) { localStorage.removeItem('kitchen_app_url'); }
+            else if (!/^https?:\/\//i.test(v)) { showToast('הכתובת צריכה להתחיל ב-https://'); return; }
+            else { localStorage.setItem('kitchen_app_url', v); }
+        } catch (e) { console.warn(e); }
+        const url = getAppUrl();
+        document.getElementById('qr-link-input').value = url;
+        document.getElementById('shareable-link-input').value = url + '?mode=request';
+        renderQr(url);
+        showToast('הברקוד עודכן');
+    }
+
+    // --- APP ICON + INSTALL AS AN APP (NEW) ---
+    const LOGO_PATHS = `<path d="M6 4 C6 9 7 12 11 13 C15 12 16 9 16 4"/><path d="M11 4 C10 6.5 12 9 11 13"/><path d="M11 13 C10 17 12 20 11 23 C10 26 12 28 11 29.5"/><path d="M23 3 C28 6 28 13 24 18 C23.3 19 23 20 23.2 21"/><path d="M23 3 C22 8 23.5 14 23.2 21"/><path d="M23.2 21 C22 24 24.5 26.5 23.2 29.5"/>`;
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstallPrompt = e; });
+
+    function setupAppIcons() {
+        try {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512"><rect width="32" height="32" rx="8" fill="#fbbf24"/><g fill="none" stroke="#1f2937" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${LOGO_PATHS}</g></svg>`;
+            const dataUri = 'data:image/svg+xml,' + encodeURIComponent(svg);
+            const fav = document.createElement('link');
+            fav.rel = 'icon';
+            fav.type = 'image/svg+xml';
+            fav.href = dataUri;
+            document.head.appendChild(fav);
+
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 512;
+                    c.getContext('2d').drawImage(img, 0, 0, 512, 512);
+                    const png = c.toDataURL('image/png');
+                    const touch = document.createElement('link');
+                    touch.rel = 'apple-touch-icon';
+                    touch.href = png;
+                    document.head.appendChild(touch);
+                    setupManifest(png);
+                } catch (e) { console.warn(e); }
+            };
+            img.src = dataUri;
+        } catch (e) { console.warn(e); }
+    }
+
+    function setupManifest(png) {
+        try {
+            if (!/^https?:$/.test(location.protocol)) return;
+            const base = location.origin + location.pathname;
+            const manifest = {
+                name: 'מטבח משלב', short_name: 'מטבח משלב', lang: 'he', dir: 'rtl',
+                start_url: base, scope: base, display: 'standalone',
+                background_color: '#fcfbf7', theme_color: '#fbbf24',
+                icons: [{ src: png, sizes: '512x512', type: 'image/png', purpose: 'any' }]
+            };
+            const l = document.createElement('link');
+            l.rel = 'manifest';
+            l.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+            document.head.appendChild(l);
+        } catch (e) { console.warn(e); }
+    }
+
+    async function installApp() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            try { await deferredInstallPrompt.userChoice; } catch (e) {}
+            deferredInstallPrompt = null;
+        } else {
+            document.getElementById('install-help').classList.remove('hidden');
+        }
+    }
+
+    function copyQrLink() {
+        const input = document.getElementById('qr-link-input');
+        input.select();
+        try { navigator.clipboard.writeText(input.value); } catch (e) { document.execCommand('copy'); }
+        showToast('הקישור הועתק');
+    }
+
+    // --- INVENTORY EXPORT TO EXCEL + PRINT (NEW) ---
+    function getOrderSummary() {
+        const map = {};
+        orders.forEach(ord => {
+            const urgent = (ord.type || '').includes('חריגה');
+            (ord.items || []).forEach(i => {
+                const unit = (i.unit || '').trim();
+                const key = i.name.trim().toLowerCase() + '|' + unit;
+                if (!map[key]) map[key] = { name: i.name.trim(), unit, qty: 0, urgent: false, teachers: new Set(), recipes: new Set() };
+                map[key].qty += parseFloat(i.qty ?? i.neededQty) || 0;
+                if (urgent) map[key].urgent = true;
+                map[key].teachers.add(ord.teacher);
+                const rn = ord.recipe || ord.recipeTitle;
+                if (rn) map[key].recipes.add(rn);
+            });
+        });
+        return Object.values(map).map(o => {
+            const inv = inventory.find(x => x.name.toLowerCase().trim() === o.name.toLowerCase());
+            return { ...o, qty: Number(o.qty.toFixed(1)), inStock: inv ? inv.qty : 0, teachers: [...o.teachers].join(', '), recipes: [...o.recipes].join(', ') };
+        }).sort((a, b) => (b.urgent - a.urgent) || a.name.localeCompare(b.name, 'he'));
+    }
+
+    function buildInventoryReportHtml() {
+        const today = new Date().toLocaleDateString('he-IL');
+        const summary = getOrderSummary();
+
+        const orderRows = summary.length === 0
+            ? `<tr><td colspan="6" class="p-4 text-center text-gray-400">אין פריטים להזמנה כרגע</td></tr>`
+            : summary.map(s => `
+                <tr class="border-b border-gray-100 ${s.urgent ? 'bg-rose-50' : ''}">
+                    <td class="p-2 font-bold text-gray-800">${esc(s.name)}</td>
+                    <td class="p-2 text-center font-bold">${s.qty}</td>
+                    <td class="p-2">${esc(s.unit)}</td>
+                    <td class="p-2 text-center">${s.inStock}</td>
+                    <td class="p-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.urgent ? 'bg-rose-200 text-rose-900' : 'bg-emerald-100 text-emerald-800'}">${s.urgent ? 'חריגה ודחופה' : 'חודשית'}</span></td>
+                    <td class="p-2 text-gray-600">${esc(s.teachers)}${s.recipes ? ' · ' + esc(s.recipes) : ''}</td>
+                </tr>`).join('');
+
+        const invRows = inventory.length === 0
+            ? `<tr><td colspan="5" class="p-4 text-center text-gray-400">המלאי ריק</td></tr>`
+            : inventory.map(i => `
+                <tr class="border-b border-gray-100 ${i.qty <= 0 ? 'bg-rose-50' : ''}">
+                    <td class="p-2 font-bold text-gray-800">${esc(i.name)}</td>
+                    <td class="p-2 text-center font-semibold">${i.qty}</td>
+                    <td class="p-2">${esc(i.unit)}</td>
+                    <td class="p-2">${esc(i.location || '')}</td>
+                    <td class="p-2 text-gray-600">${esc(i.notes || '')}</td>
+                </tr>`).join('');
+
+        return `
+            <div dir="rtl" class="text-gray-800 space-y-5" style="font-family: 'Rubik', sans-serif;">
+                <div class="bg-amber-100 border border-amber-200 rounded-2xl p-4 flex justify-between items-center">
+                    <div>
+                        <div class="text-3xl font-bold font-handwriting leading-none">מטבח משלב</div>
+                        <div class="text-xs text-gray-600 mt-1">דוח מלאי והזמנות</div>
+                    </div>
+                    <div class="text-xs text-gray-600 text-left">
+                        <div>תאריך: <strong>${today}</strong></div>
+                        <div>פריטים במלאי: <strong>${inventory.length}</strong> | פריטים להזמנה: <strong>${summary.length}</strong></div>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="text-xl font-bold font-handwriting border-b-2 border-amber-400 pb-1">מה צריך להזמין</h4>
+                    <table class="w-full text-right text-xs border border-gray-200">
+                        <thead>
+                            <tr class="bg-amber-500 text-white">
+                                <th class="p-2">מצרך</th><th class="p-2 text-center">כמות להזמנה</th><th class="p-2">יחידה</th>
+                                <th class="p-2 text-center">במלאי כעת</th><th class="p-2">סוג</th><th class="p-2">מי ביקשה / עבור מתכון</th>
+                            </tr>
+                        </thead>
+                        <tbody>${orderRows}</tbody>
+                    </table>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="text-xl font-bold font-handwriting border-b-2 border-emerald-400 pb-1">מלאי מצרכים במזווה</h4>
+                    <table class="w-full text-right text-xs border border-gray-200">
+                        <thead>
+                            <tr class="bg-emerald-600 text-white">
+                                <th class="p-2">שם המצרך</th><th class="p-2 text-center">כמות</th><th class="p-2">יחידת מידה</th>
+                                <th class="p-2">מיקום במטבח</th><th class="p-2">הערות</th>
+                            </tr>
+                        </thead>
+                        <tbody>${invRows}</tbody>
+                    </table>
+                </div>
+            </div>`;
+    }
+
+    // --- IN-APP SPREADSHEET VIEW (NEW) ---
+    let currentSheetTab = 'order';
+
+    function buildSheetHtml(which, plain) {
+        const today = new Date().toLocaleDateString('he-IL');
+        let title, headers, rows, headCls, rowCls;
+        if (which === 'order') {
+            title = 'מטבח משלב - מה צריך להזמין';
+            headers = ['מצרך', 'כמות להזמנה', 'יחידת מידה', 'כמות במלאי כעת', 'סוג הזמנה', 'מי ביקשה', 'עבור מתכון'];
+            rows = getOrderSummary().map(s => [s.name, s.qty, s.unit, s.inStock, s.urgent ? 'חריגה ודחופה' : 'חודשית', s.teachers, s.recipes]);
+            headCls = 'bg-amber-500 text-white';
+            rowCls = r => r[4] === 'חריגה ודחופה' ? 'bg-rose-50' : '';
+        } else {
+            title = 'מטבח משלב - מלאי מצרכים במזווה';
+            headers = ['שם המצרך', 'כמות', 'יחידת מידה', 'מיקום במטבח', 'הערות'];
+            rows = inventory.map(i => [i.name, i.qty, i.unit, i.location || '', i.notes || '']);
+            headCls = 'bg-emerald-600 text-white';
+            rowCls = r => r[1] <= 0 ? 'bg-rose-50' : '';
+        }
+        const n = headers.length;
+        const letters = 'ABCDEFGHIJ'.split('');
+        const cell = 'border border-gray-300 p-2 whitespace-nowrap';
+        const rowNum = k => plain ? '' : `<td class="border border-gray-300 bg-gray-100 text-gray-500 text-center text-[10px] px-2">${k}</td>`;
+        const span = n;
+
+        let html = `<table class="border-collapse text-xs bg-white w-full" dir="rtl"><thead>`;
+        if (!plain) {
+            html += `<tr><th class="border border-gray-300 bg-gray-100 w-8"></th>${headers.map((h, i) => `<th class="border border-gray-300 bg-gray-100 text-gray-500 text-[10px] py-1">${letters[i]}</th>`).join('')}</tr>`;
+        }
+        html += `</thead><tbody>`;
+        html += `<tr>${rowNum(1)}<td colspan="${span}" class="border border-gray-300 bg-amber-300 text-gray-800 font-bold text-base p-3">${title}</td></tr>`;
+        html += `<tr>${rowNum(2)}<td colspan="${span}" class="border border-gray-300 bg-amber-100 text-gray-600 p-2">תאריך הפקה: ${today}</td></tr>`;
+        html += `<tr>${rowNum(3)}${headers.map(h => `<th class="border border-gray-300 ${headCls} p-2 text-center font-bold">${h}</th>`).join('')}</tr>`;
+        if (rows.length === 0) {
+            html += `<tr>${rowNum(4)}<td colspan="${span}" class="border border-gray-300 p-4 text-center text-gray-400">${which === 'order' ? 'אין פריטים להזמנה כרגע' : 'המלאי ריק'}</td></tr>`;
+        }
+        rows.forEach((r, idx) => {
+            const alt = idx % 2 ? (which === 'order' ? 'bg-amber-50/60' : 'bg-emerald-50/60') : '';
+            html += `<tr class="${rowCls(r) || alt}">${rowNum(4 + idx)}${r.map((v, i) => `<td class="${cell} ${i === 0 ? 'font-bold' : ''} ${typeof v === 'number' ? 'text-center' : ''}">${esc(v)}</td>`).join('')}</tr>`;
+        });
+        html += `</tbody></table>`;
+        return html;
+    }
+
+    function renderSheetView() {
+        document.getElementById('sheet-grid').innerHTML = buildSheetHtml(currentSheetTab, false);
+        const on = 'bg-white text-gray-800 border-b-white';
+        const off = 'bg-gray-100 text-gray-500';
+        document.getElementById('sheet-tab-order').className = 'px-4 py-1.5 rounded-t-lg text-xs font-bold border border-gray-300 ' + (currentSheetTab === 'order' ? on : off);
+        document.getElementById('sheet-tab-inv').className = 'px-4 py-1.5 rounded-t-lg text-xs font-bold border border-gray-300 ' + (currentSheetTab === 'inv' ? on : off);
+    }
+
+    function openSheetView() {
+        currentSheetTab = 'order';
+        renderSheetView();
+        document.getElementById('sheet-view').classList.remove('hidden');
+        lucide.createIcons();
+    }
+
+    function closeSheetView() {
+        document.getElementById('sheet-view').classList.add('hidden');
+    }
+
+    function switchSheetTab(tab) {
+        currentSheetTab = tab;
+        renderSheetView();
+    }
+
+    function printCurrentSheet() {
+        document.getElementById('print-area').innerHTML = `<div dir="rtl" style="font-family: 'Rubik', sans-serif;">${buildSheetHtml(currentSheetTab, true)}</div>`;
+        try {
+            window.print();
+        } catch (err) {
+            alert('ההדפסה לא זמינה כאן.');
+        }
+    }
+
+    function openPrintReport() {
+        document.getElementById('print-report-preview').innerHTML = buildInventoryReportHtml();
+        document.getElementById('print-report-modal').classList.remove('hidden');
+        lucide.createIcons();
+    }
+
+    function printInventoryReport() {
+        document.getElementById('print-area').innerHTML = buildInventoryReportHtml();
+        try {
+            window.print();
+        } catch (err) {
+            alert('ההדפסה לא זמינה כאן. אפשר להוריד לאקסל ולהדפיס משם.');
+        }
+    }
+
+    // --- RECIPES & NEW FEATURES (GOOGLE LINKS, NOTES, SMILEYS) ---
+    function openAddRecipeModal() {
+        document.getElementById('add-recipe-modal').classList.remove('hidden');
+    }
+
+    function toggleRecipeSourceType(type) {
+        const googleDiv = document.getElementById('google-link-container');
+        const customDiv = document.getElementById('custom-ingredients-container');
+        if (type === 'google') {
+            googleDiv.classList.remove('hidden');
+            customDiv.classList.add('hidden');
+        } else {
+            googleDiv.classList.add('hidden');
+            customDiv.classList.remove('hidden');
+        }
+    }
+
+    function addIngredientInputRow() {
+        const list = document.getElementById('ingredients-inputs-list');
+        const row = document.createElement('div');
+        row.className = 'flex gap-2';
+        row.innerHTML = `
+            <input type="text" placeholder="שם מצרך" class="ing-name flex-grow border border-gray-300 rounded-lg p-2 text-xs">
+            <input type="number" step="0.1" placeholder="כמות" class="ing-qty w-20 border border-gray-300 rounded-lg p-2 text-xs">
+            <input type="text" placeholder="יחידה" class="ing-unit w-24 border border-gray-300 rounded-lg p-2 text-xs">
+        `;
+        list.appendChild(row);
+    }
+
+    function handleAddNewRecipe(e) {
+        e.preventDefault();
+        const sourceType = document.getElementById('recipe-source-type').value;
+        const title = document.getElementById('new-rec-title').value.trim();
+        const time = document.getElementById('new-rec-time').value.trim() || "30 דקות";
+        const basePortions = parseInt(document.getElementById('new-rec-portions').value) || 10;
+
+        if (!title) return;
+
+        let ingredients = [];
+        let link = "";
+
+        if (sourceType === 'google') {
+            link = document.getElementById('new-rec-link').value.trim();
+        } else {
+            const nameInputs = document.querySelectorAll('.ing-name');
+            const qtyInputs = document.querySelectorAll('.ing-qty');
+            const unitInputs = document.querySelectorAll('.ing-unit');
+
+            for (let i = 0; i < nameInputs.length; i++) {
+                const n = nameInputs[i].value.trim();
+                const q = parseFloat(qtyInputs[i].value) || 0;
+                const u = unitInputs[i].value.trim();
+                if (n && u) {
+                    ingredients.push({ name: n, qty: q, unit: u });
+                }
+            }
+        }
+
+        const newRecipe = {
+            id: Date.now(),
+            title,
+            basePortions,
+            time,
+            tags: sourceType === 'google' ? ["מהרשת"] : ["אישי"],
+            type: sourceType,
+            link,
+            ingredients
+        };
+
+        recipes.unshift(newRecipe);
+        saveState();
+        renderRecipes();
+        closeModal('add-recipe-modal');
+        e.target.reset();
+    }
+
+    function saveRecipeNote(recipeId, val) {
+        recipeNotes[recipeId] = val;
+        saveState();
+    }
+
+    // --- RECIPE NOTES WITH AUTHOR (NEW) ---
+    function getRecipeNotes(recipeId) {
+        const n = recipeNotes[recipeId];
+        if (!n) return [];
+        if (Array.isArray(n)) return n;
+        if (typeof n === 'string' && n.trim()) return [{ id: 'legacy', author: '', text: n, date: '' }];
+        return [];
+    }
+
+    function canDeleteNote(n) {
+        return n.author ? n.author === currentUser : isYaeli();
+    }
+
+    function addRecipeNote(recipeId) {
+        const inp = document.getElementById('note-input-' + recipeId);
+        if (!inp) return;
+        const text = inp.value.trim();
+        if (!text) return;
+        const arr = getRecipeNotes(recipeId).slice();
+        arr.push({ id: Date.now(), author: currentUser, text, date: new Date().toLocaleDateString('he-IL') });
+        recipeNotes[recipeId] = arr;
+        saveState();
+        renderRecipes();
+    }
+
+    function deleteRecipeNote(recipeId, noteId) {
+        const arr = getRecipeNotes(recipeId);
+        const n = arr.find(x => String(x.id) === String(noteId));
+        if (!n) return;
+        if (!canDeleteNote(n)) {
+            alert('רק מי שכתבה את ההערה יכולה למחוק אותה');
+            return;
+        }
+        recipeNotes[recipeId] = arr.filter(x => String(x.id) !== String(noteId));
+        saveState();
+        renderRecipes();
+    }
+
+    // --- DELETE RECIPE - YAELI ONLY (NEW) ---
+    function deleteRecipe(recipeId) {
+        if (!isYaeli()) {
+            alert('רק יעלי יכולה למחוק מתכונים');
+            return;
+        }
+        if (!confirm('בטוחה שברצונך למחוק את המתכון?')) return;
+        recipes = recipes.filter(r => r.id !== recipeId);
+        delete recipeNotes[recipeId];
+        saveState();
+        renderRecipes();
+    }
+
+    function renderRecipes() {
+        const query = document.getElementById('recipe-search').value.toLowerCase();
+        const grid = document.getElementById('recipes-grid');
+        grid.innerHTML = '';
+
+        const filtered = recipes.filter(r => r.title.toLowerCase().includes(query) || (r.ingredients && r.ingredients.some(i => i.name.toLowerCase().includes(query))));
+
+        filtered.forEach(recipe => {
+            const card = document.createElement('div');
+            card.className = "bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition";
+            
+            let titleHtml = '';
+            if (recipe.type === 'google' && recipe.link) {
+                titleHtml = `<a href="${recipe.link}" target="_blank" class="font-bold text-lg text-indigo-600 hover:underline flex items-center gap-1.5"><i data-lucide="external-link" class="w-4 h-4"></i>${recipe.title}</a>`;
+            } else {
+                titleHtml = `<h3 class="font-bold text-lg text-gray-800 leading-snug">${recipe.title}</h3>`;
+            }
+
+            let ingList = recipe.ingredients && recipe.ingredients.length > 0 ? recipe.ingredients.map(i => `<li class="text-xs text-gray-600">• ${i.name}: <strong>${i.qty} ${i.unit}</strong></li>`).join('') : '<li class="text-xs text-gray-400">מתכון מהרשת (ללא חישוב מלאי מדויק)</li>';
+            let tagsHtml = recipe.tags ? recipe.tags.map(t => `<span class="tag-badge bg-amber-100 text-amber-900">${t}</span>`).join('') : '';
+            let notesHtml = getRecipeNotes(recipe.id).map(n => `
+                <div class="bg-amber-50/60 border border-amber-100 rounded-lg p-2 text-xs flex justify-between items-start gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold text-gray-500">${esc(n.author || 'ללא שם')}${n.date ? ' · ' + esc(n.date) : ''}</div>
+                        <div class="text-gray-800">${esc(n.text)}</div>
+                    </div>
+                    ${canDeleteNote(n) ? `<button onclick="deleteRecipeNote(${recipe.id}, '${n.id}')" class="text-rose-500 hover:text-rose-700" title="מחק הערה"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                </div>
+            `).join('');
+
+            card.innerHTML = `
+                <div class="space-y-3">
+                    <div class="flex justify-between items-start gap-2">
+                        ${titleHtml}
+                        <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-lg font-medium whitespace-nowrap">${recipe.time}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">${tagsHtml}</div>
+                    <div class="border-t border-gray-100 pt-2 space-y-1">
+                        <span class="text-xs font-bold text-gray-700">מצרכים (בסיס ל-${recipe.basePortions} איש):</span>
+                        <ul class="space-y-0.5">${ingList}</ul>
+                    </div>
+                    <!-- Notes with author -->
+                    <div class="space-y-1.5 pt-1 border-t border-gray-100">
+                        <label class="text-[11px] font-bold text-gray-600">הערות על המתכון:</label>
+                        ${notesHtml}
+                        <div class="flex gap-1.5">
+                            <input type="text" id="note-input-${recipe.id}" placeholder="למשל: יצא פגז, טעים אבל חסר עגבניות..." onkeydown="if(event.key==='Enter'){event.preventDefault();addRecipeNote(${recipe.id});}" class="flex-grow border border-gray-300 rounded-lg p-1.5 text-xs bg-gray-50/50 focus:outline-none focus:ring-1 focus:ring-amber-400">
+                            <button onclick="addRecipeNote(${recipe.id})" class="bg-amber-400 hover:bg-amber-500 text-amber-950 px-3 rounded-lg text-xs font-bold transition">הוסיפי</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-2 pt-2">
+                    ${recipe.type !== 'google' ? `
+                        <button onclick="openStockModal(${recipe.id})" class="w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold py-2 rounded-xl text-xs transition flex justify-center items-center gap-1.5 shadow-xs">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> בדיקת מלאי והתאמה לקבוצה שלי
+                        </button>
+                    ` : ''}
+                    ${isYaeli() ? `
+                        <button onclick="deleteRecipe(${recipe.id})" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold py-2 rounded-xl text-xs transition flex justify-center items-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> מחיקת מתכון (יעלי בלבד)
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+        lucide.createIcons();
+    }
+
+    function openStockModal(recipeId) {
+        currentActiveRecipe = recipes.find(r => r.id === recipeId);
+        if (!currentActiveRecipe || currentActiveRecipe.type === 'google') return;
+
+        const groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId) || groups[0];
+        const studentCount = group && group.students ? group.students.length : 0;
+        const totalPeople = studentCount + 1;
+
+        document.getElementById('modal-recipe-title').innerText = currentActiveRecipe.title;
+        document.getElementById('modal-portion-calc-info').innerText = `קבוצה פעילה: ${studentCount} תלמידים + מורה 1 = ${totalPeople} משתתפים (מתכון בסיס ל-${currentActiveRecipe.basePortions})`;
+
+        const resultsContainer = document.getElementById('stock-check-results');
+        resultsContainer.innerHTML = '';
+        calculatedMissingItems = [];
+
+        const multiplier = totalPeople / currentActiveRecipe.basePortions;
+
+        currentActiveRecipe.ingredients.forEach(ing => {
+            const requiredQty = ing.qty * multiplier;
+            const invItem = inventory.find(i => i.name.toLowerCase().trim() === ing.name.toLowerCase().trim());
+            const availableQty = invItem ? invItem.qty : 0;
+            const isMissing = availableQty < requiredQty;
+            const missingQty = isMissing ? (requiredQty - availableQty) : 0;
+
+            if (isMissing) {
+                calculatedMissingItems.push({ name: ing.name, qty: Number(missingQty.toFixed(1)), unit: ing.unit });
+            }
+
+            const itemDiv = document.createElement('div');
+            itemDiv.className = `p-3 rounded-xl border flex justify-between items-center text-xs ${isMissing ? 'bg-rose-50 border-rose-200 text-rose-950' : 'bg-emerald-50 border-emerald-200 text-emerald-950'}`;
+            itemDiv.innerHTML = `
+                <div>
+                    <strong class="text-sm">${ing.name}</strong>
+                    <div class="text-[11px] opacity-80">נדרש: ${requiredQty.toFixed(1)} ${ing.unit} | במזווה: ${availableQty} ${ing.unit}</div>
+                </div>
+                <div>
+                    ${isMissing ? `<span class="bg-rose-200 text-rose-900 font-bold px-2.5 py-1 rounded-lg">חסר: ${missingQty.toFixed(1)} ${ing.unit}</span>` : `<span class="bg-emerald-200 text-emerald-900 font-bold px-2.5 py-1 rounded-lg">יש במלאי ✓</span>`}
+                </div>
+            `;
+            resultsContainer.appendChild(itemDiv);
+        });
+
+        document.getElementById('stock-modal').classList.remove('hidden');
+        lucide.createIcons();
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).classList.add('hidden');
+    }
+
+    function submitOrder(type) {
+        if (calculatedMissingItems.length === 0) {
+            alert("הכל זמין במלאי! אין צורך לשלוח הזמנה עבור מתכון זה.");
+            return;
+        }
+
+        const groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId) || groups[0];
+
+        const newOrder = {
+            id: Date.now(),
+            teacher: currentUser,
+            groupName: group ? group.name : '',
+            recipe: currentActiveRecipe.title,
+            type: type === 'monthly' ? 'הזמנה חודשית' : 'חריגה ודחופה 🚨',
+            items: [...calculatedMissingItems],
+            date: new Date().toLocaleDateString('he-IL')
+        };
+
+        orders.unshift(newOrder);
+        saveState();
+        renderOrders();
+        closeModal('stock-modal');
+        alert("ההזמנות נשלחו בהצלחה ליעלי!");
+    }
+
+    function renderOrders() {
+        const container = document.getElementById('orders-list');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (orders.length === 0) {
+            container.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">אין הזמנות חדשות כרגע</p>`;
+            return;
+        }
+
+        orders.forEach((ord, index) => {
+            let itemsStr = ord.items.map(i => `${i.name} (${i.qty || i.neededQty} ${i.unit})`).join(', ');
+            const div = document.createElement('div');
+            div.className = "p-3 rounded-xl border border-gray-200 bg-gray-50/60 text-xs space-y-1.5";
+            div.innerHTML = `
+                <div class="flex justify-between font-bold text-gray-800">
+                    <span>מורה: ${ord.teacher} ${ord.groupName ? `(${ord.groupName})` : ''}</span>
+                    <span class="${ord.type.includes('חריגה') ? 'text-rose-600 font-extrabold' : 'text-emerald-700'}">${ord.type}</span>
+                </div>
+                <div class="text-gray-600">מתכון: <strong>${ord.recipe || ord.recipeTitle}</strong></div>
+                <div class="text-gray-700 bg-white p-2 rounded-lg border border-gray-100">מצרכים: ${itemsStr}</div>
+                <div class="flex justify-between items-center text-[11px] text-gray-400 pt-1">
+                    <span>תאריך: ${ord.date}</span>
+                    <button onclick="deleteOrder(${index})" class="text-rose-500 hover:underline">מחק הזמנה</button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function deleteOrder(index) {
+        orders.splice(index, 1);
+        saveState();
+        renderOrders();
+    }
+
+    function clearAllOrders() {
+        if (confirm("האם למחוק את כל היסטוריית ההזמנות?")) {
+            orders = [];
+            saveState();
+            renderOrders();
+        }
+    }
+
+    // --- BUDGET & EXPENSES ---
+    function handleAddExpense(e) {
+        e.preventDefault();
+        const title = document.getElementById('expense-title').value.trim();
+        const amount = parseFloat(document.getElementById('expense-amount').value) || 0;
+        const type = document.getElementById('expense-type').value;
+
+        if (!title || amount <= 0) return;
+
+        expenses.unshift({ id: Date.now(), title, amount, type, date: new Date().toLocaleDateString('he-IL') });
+        saveState();
+        renderExpenses();
+        e.target.reset();
+    }
+
+    function renderExpenses() {
+        const tbody = document.getElementById('expenses-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        let regularSpent = 0;
+        let pettySpent = 0;
+
+        expenses.forEach((exp, index) => {
+            if (exp.type === 'regular') regularSpent += exp.amount;
+            if (exp.type === 'petty') pettySpent += exp.amount;
+
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-gray-100 hover:bg-gray-50";
+            tr.innerHTML = `
+                <td class="p-2 text-gray-500">${exp.date}</td>
+                <td class="p-2 font-semibold text-gray-800">${exp.title}</td>
+                <td class="p-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${exp.type === 'regular' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${exp.type === 'regular' ? 'מסגרת רגילה' : 'קופה קטנה'}</span></td>
+                <td class="p-2 font-bold">${exp.amount} ₪</td>
+                <td class="p-2 text-center"><button onclick="deleteExpense(${index})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('monthly-spent-label').innerText = regularSpent;
+        document.getElementById('petty-cash-left-label').innerText = (200 - pettySpent);
+        document.getElementById('yearly-spent-label').innerText = (regularSpent + pettySpent);
+        lucide.createIcons();
+    }
+
+    function deleteExpense(index) {
+        expenses.splice(index, 1);
+        saveState();
+        renderExpenses();
+    }
+
+    // --- CHAT ROOM (WITH REPLY & SMILEYS) ---
+    function renderChat() {
+        const container = document.getElementById('chat-messages');
+        if (!container) return;
+        container.innerHTML = '';
+
+        chatMessages.forEach(msg => {
+            const isMe = msg.sender === currentUser;
+            const div = document.createElement('div');
+            div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'} space-y-1 relative group`;
+
+            // Find replied message if exists
+            let repliedHtml = '';
+            if (msg.replyTo) {
+                const originalMsg = chatMessages.find(m => m.id === msg.replyTo);
+                if (originalMsg) {
+                    repliedHtml = `<div class="bg-black/5 p-1.5 rounded-lg border-r-2 border-amber-500 text-[10px] text-gray-600 mb-1"><strong>בתשובה ל-${originalMsg.sender}:</strong> ${originalMsg.text}</div>`;
+                }
+            }
+
+            // Render reactions
+            let reactionsHtml = '';
+            if (msg.reactions) {
+                for (let [emoji, users] of Object.entries(msg.reactions)) {
+                    if (users && users.length > 0) {
+                        reactionsHtml += `<span class="bg-white border border-gray-200 px-1.5 py-0.5 rounded-full text-[10px] shadow-2xs">${emoji} ${users.length}</span>`;
+                    }
+                }
+            }
+
+            div.innerHTML = `
+                <span class="text-[10px] font-bold text-gray-500">${msg.sender} (${msg.time})</span>
+                <div class="p-3 rounded-2xl text-xs max-w-md relative ${isMe ? 'bg-amber-400 text-amber-950 rounded-tl-none font-medium' : 'bg-white border border-gray-200 text-gray-800 rounded-tr-none'}">
+                    ${repliedHtml}
+                    ${msg.text}
+                    <div class="flex flex-wrap gap-1 mt-1 pt-1 border-t border-black/5">${reactionsHtml}</div>
+                </div>
+                <!-- Hover Action Bar: Reply & Smileys -->
+                <div class="flex items-center gap-1.5 opacity-80 text-[11px]">
+                    <button onclick="setReplyTo(${msg.id}, '${msg.sender}')" class="p-1 hover:bg-gray-200 rounded-full text-gray-600 flex items-center gap-0.5" title="הגב להודעה זו">
+                        <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <div class="flex items-center gap-1 bg-white border border-gray-200 px-1.5 py-0.5 rounded-full shadow-2xs">
+                        <button onclick="toggleReaction(${msg.id}, '👍')">👍</button>
+                        <button onclick="toggleReaction(${msg.id}, '❤️')">❤️</button>
+                        <button onclick="toggleReaction(${msg.id}, '🔥')">🔥</button>
+                        <button onclick="toggleReaction(${msg.id}, '😊')">😊</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+        container.scrollTop = container.scrollHeight;
+        lucide.createIcons();
+    }
+
+    function setReplyTo(msgId, senderName) {
+        replyingToMessageId = msgId;
+        document.getElementById('replying-to-user').innerText = senderName;
+        document.getElementById('replying-banner').classList.remove('hidden');
+        document.getElementById('chat-input-text').focus();
+    }
+
+    function cancelReply() {
+        replyingToMessageId = null;
+        document.getElementById('replying-banner').classList.add('hidden');
+    }
+
+    function toggleReaction(msgId, emoji) {
+        const msg = chatMessages.find(m => m.id === msgId);
+        if (!msg) return;
+        if (!msg.reactions) msg.reactions = {};
+        if (!msg.reactions[emoji]) msg.reactions[emoji] = [];
+
+        const userIndex = msg.reactions[emoji].indexOf(currentUser);
+        if (userIndex > -1) {
+            msg.reactions[emoji].splice(userIndex, 1);
+        } else {
+            msg.reactions[emoji].push(currentUser);
+        }
+
+        saveState();
+        renderChat();
+    }
+
+    function handleSendChatMessage(e) {
+        e.preventDefault();
+        const input = document.getElementById('chat-input-text');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        chatMessages.push({
+            id: Date.now(),
+            sender: currentUser,
+            text,
+            time: timeNow,
+            replyTo: replyingToMessageId,
+            reactions: {}
+        });
+
+        cancelReply();
+        saveState();
+        renderChat();
+        input.value = '';
+    }
+
+    // --- EXTERNAL LINK & REQUESTS ---
+    function copyShareableLink() {
+        const input = document.getElementById('shareable-link-input');
+        input.select();
+        navigator.clipboard.writeText(input.value);
+        alert("הקישור הועתק ללוח!");
+    }
+
+    function openExternalPreview() {
+        showExternalRequestPage(true);
+    }
+
+    function showExternalRequestPage(fromApp) {
+        document.getElementById('login-overlay').style.display = 'none';
+        document.getElementById('app-main').classList.add('hidden');
+        document.querySelector('header').classList.add('hidden');
+        document.getElementById('external-request-page').classList.remove('hidden');
+        document.getElementById('ext-back-btn').classList.toggle('hidden', !fromApp);
+        document.getElementById('ext-fallback').classList.add('hidden');
+        lucide.createIcons();
+        window.scrollTo(0, 0);
+    }
+
+    function leaveExternalPage() {
+        document.getElementById('external-request-page').classList.add('hidden');
+        document.getElementById('app-main').classList.remove('hidden');
+        document.querySelector('header').classList.remove('hidden');
+        if (!authUser) showLogin();
+    }
+
+    function showExtDay(dateStr) {
+        const span = document.getElementById('pub-ext-day');
+        if (!dateStr) { span.innerText = ''; return; }
+        span.innerText = '(' + new Date(dateStr + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long' }) + ')';
+    }
+
+    function buildRequestText(req) {
+        return 'בקשה לשימוש חד-פעמי במטבח משלב\n' +
+            'שם: ' + req.name + '\n' +
+            'טלפון: ' + req.phone + '\n' +
+            'לשם מה: ' + req.reason + '\n' +
+            'יום ותאריך: ' + (req.day ? req.day + ' ' : '') + req.date + '\n' +
+            'שעות: ' + req.hours + '\n' +
+            'מה צריך: ' + (req.details || '-');
+    }
+
+    function copyExtFallback() {
+        const ta = document.getElementById('ext-fallback-text');
+        ta.select();
+        try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand('copy'); }
+        showToast('ההודעה הועתקה');
+    }
+
+    // Deliver the request to Yaeli through the shared database (when this viewer is allowed to write)
+    async function sendRequestToInbox(req) {
+        try {
+            if (!window.claude || !window.claude.use) return false;
+            const db = await window.claude.use('db');
+            const user = await window.claude.use('user');
+            if (!db || !user) return false;
+            const uid = await user.id();
+            if (!uid) return false;
+            const ref = db.collection('extRequests').doc(uid);
+            const snap = await ref.get();
+            const prev = (snap.exists && snap.data() && snap.data().requests) || [];
+            await ref.set({ requests: [...prev, req] });
+            return true;
+        } catch (err) {
+            console.warn(err);
+            return false;
+        }
+    }
+
+    let inboxWatching = false;
+    async function startInboxWatch() {
+        if (inboxWatching) return;
+        try {
+            if (!window.claude || !window.claude.use) return;
+            const db = await window.claude.use('db');
+            if (!db) return;
+            inboxWatching = true;
+            db.collection('extRequests').onSnapshot(mergeInbox, err => { inboxWatching = false; console.warn(err); });
+        } catch (e) { console.warn(e); }
+    }
+
+    function mergeInbox(snap) {
+        const deleted = JSON.parse(localStorage.getItem('kitchen_ext_deleted') || '[]');
+        let added = 0;
+        snap.docs.forEach(d => {
+            const data = d.data() || {};
+            (data.requests || []).forEach(r => {
+                if (!r || !r.id || deleted.includes(r.id)) return;
+                if (externalRequests.some(x => x.id === r.id)) return;
+                externalRequests.unshift({ ...r, seen: false });
+                added++;
+            });
+        });
+        if (added) {
+            saveState();
+            renderExternalRequests();
+            updateExtBadge();
+            showToast('התקבלו ' + added + ' בקשות חדשות לשימוש במטבח');
+        }
+    }
+
+    function updateExtBadge() {
+        const n = externalRequests.filter(r => r.seen === false).length;
+        const b = document.getElementById('ext-badge');
+        if (!b) return;
+        b.innerText = n;
+        b.classList.toggle('hidden', n === 0);
+    }
+
+    function markExtSeen() {
+        let changed = false;
+        externalRequests.forEach(r => { if (r.seen === false) { r.seen = true; changed = true; } });
+        if (changed) { saveState(); updateExtBadge(); }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.innerText = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+    }
+
+    async function handlePublicExternalSubmit(e) {
+        e.preventDefault();
+        const form = e.target;
+        const name = document.getElementById('pub-ext-name').value.trim();
+        const phone = document.getElementById('pub-ext-phone').value.trim();
+        const reason = document.getElementById('pub-ext-reason').value.trim();
+        const date = document.getElementById('pub-ext-date').value;
+        const hours = document.getElementById('pub-ext-hours').value.trim();
+        const details = document.getElementById('pub-ext-details').value.trim();
+
+        if (!name || !phone || !reason || !date || !hours) return;
+
+        const day = new Date(date + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long' });
+        const req = { id: Date.now(), name, phone, reason, date, day, hours, details, status: 'ממתין לאישור', seen: false };
+
+        externalRequests.unshift(req);
+        saveState();
+        renderExternalRequests();
+        updateExtBadge();
+
+        const sent = await sendRequestToInbox(req);
+        const fb = document.getElementById('ext-fallback');
+        if (sent) {
+            fb.classList.add('hidden');
+            alert("בקשתך נשלחה בהצלחה ליעלי מנהלת המטבח!");
+        } else {
+            const text = buildRequestText(req);
+            document.getElementById('ext-fallback-text').value = text;
+            document.getElementById('ext-fallback-wa').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+            fb.classList.remove('hidden');
+        }
+        form.reset();
+        document.getElementById('pub-ext-day').innerText = '';
+    }
+
+    function renderExternalRequests() {
+        const container = document.getElementById('external-requests-list');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (externalRequests.length === 0) {
+            container.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">אין בקשות חיצוניות ממתינות</p>`;
+            return;
+        }
+
+        externalRequests.forEach((req, index) => {
+            const isNew = req.seen === false;
+            const div = document.createElement('div');
+            div.className = "p-3 rounded-xl border bg-sky-50/50 text-xs space-y-1 " + (isNew ? 'border-rose-300 ring-1 ring-rose-200' : 'border-gray-200');
+            div.innerHTML = `
+                <div class="flex justify-between font-bold text-gray-800">
+                    <span>מורה/גורם: ${esc(req.name)} ${isNew ? '<span class="bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">חדש</span>' : ''}</span>
+                    <span class="text-sky-700">${req.day ? esc(req.day) + ' · ' : ''}${esc(req.date)} (${esc(req.hours)})</span>
+                </div>
+                ${req.phone ? `<div class="text-gray-600">טלפון: <strong dir="ltr">${esc(req.phone)}</strong></div>` : ''}
+                <div class="text-gray-600">לשם מה: <strong>${esc(req.reason)}</strong></div>
+                <div class="text-gray-500">מה צריך / ציוד נלווה: ${esc(req.details || 'אין')}</div>
+                <div class="flex justify-between items-center pt-2">
+                    <span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">${esc(req.status)}</span>
+                    <div class="flex gap-2">
+                        <button onclick="updateReqStatus(${index}, 'אושר ✓')" class="text-emerald-600 hover:underline font-bold">אשר</button>
+                        <button onclick="deleteExternalReq(${index})" class="text-rose-500 hover:underline">מחק</button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function updateReqStatus(index, status) {
+        externalRequests[index].status = status;
+        saveState();
+        renderExternalRequests();
+    }
+
+    function deleteExternalReq(index) {
+        const id = externalRequests[index] && externalRequests[index].id;
+        if (id) {
+            const del = JSON.parse(localStorage.getItem('kitchen_ext_deleted') || '[]');
+            del.push(id);
+            localStorage.setItem('kitchen_ext_deleted', JSON.stringify(del));
+        }
+        externalRequests.splice(index, 1);
+        saveState();
+        renderExternalRequests();
+        updateExtBadge();
+    }
+
+    // --- TEACHER SPACE & MULTIPLE GROUPS ---
+    function loadTeacherGroups() {
+        let groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        if (groups.length === 0) {
+            groups = [{ id: 'g1', name: 'קבוצת בריאות וכמיהה', students: [] }];
+            localStorage.setItem(`kitchen_groups_${currentUser}`, JSON.stringify(groups));
+        }
+
+        activeGroupId = groups[0].id;
+        const select = document.getElementById('active-group-select');
+        select.innerHTML = '';
+
+        groups.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.innerText = g.name;
+            select.appendChild(opt);
+        });
+
+        loadActiveGroupData();
+    }
+
+    function switchActiveGroup(groupId) {
+        activeGroupId = groupId;
+        loadActiveGroupData();
+    }
+
+    function promptCreateGroup() {
+        const name = prompt("הכנס את שם קבוצת הלימוד החדשה:");
+        if (!name) return;
+
+        let groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const newG = { id: 'g_' + Date.now(), name, students: [] };
+        groups.push(newG);
+        localStorage.setItem(`kitchen_groups_${currentUser}`, JSON.stringify(groups));
+
+        loadTeacherGroups();
+        document.getElementById('active-group-select').value = newG.id;
+        switchActiveGroup(newG.id);
+    }
+
+    function renameActiveGroup() {
+        let groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId);
+        if (!group) return;
+
+        const newName = prompt("הכניסי שם חדש לקבוצה:", group.name);
+        if (newName === null) return;
+        const clean = newName.trim();
+        if (!clean) return;
+
+        group.name = clean;
+        localStorage.setItem(`kitchen_groups_${currentUser}`, JSON.stringify(groups));
+
+        const keepId = activeGroupId;
+        loadTeacherGroups();
+        document.getElementById('active-group-select').value = keepId;
+        switchActiveGroup(keepId);
+    }
+
+    function loadActiveGroupData() {
+        const groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId) || groups[0];
+        if (!group) return;
+
+        document.getElementById('current-group-name-display').innerText = group.name;
+        const studentCount = group.students ? group.students.length : 0;
+        document.getElementById('current-group-count-display').innerText = studentCount;
+        document.getElementById('calc-total-people').innerText = studentCount + 1;
+
+        const todoList = JSON.parse(localStorage.getItem(`kitchen_todos_${currentUser}_${activeGroupId}`)) || [];
+        renderTeacherTodoList(todoList);
+
+        const plans = localStorage.getItem(`kitchen_plans_${currentUser}_${activeGroupId}`) || '';
+        document.getElementById('teacher-plans-input').value = plans;
+
+        renderStudentCards(group.students || []);
+    }
+
+    function addTeacherTodo() {
+        const input = document.getElementById('teacher-todo-input');
+        const text = input.value.trim();
+        if (!text) return;
+
+        let todoList = JSON.parse(localStorage.getItem(`kitchen_todos_${currentUser}_${activeGroupId}`)) || [];
+        todoList.push({ id: Date.now(), text, completed: false });
+        localStorage.setItem(`kitchen_todos_${currentUser}_${activeGroupId}`, JSON.stringify(todoList));
+
+        input.value = '';
+        renderTeacherTodoList(todoList);
+    }
+
+    function renderTeacherTodoList(todoList) {
+        const ul = document.getElementById('teacher-todo-list');
+        ul.innerHTML = '';
+
+        if (todoList.length === 0) {
+            ul.innerHTML = `<li class="text-xs text-gray-400 text-center py-2">אין משימות לקבוצה זו</li>`;
+            return;
+        }
+
+        todoList.forEach((todo, index) => {
+            const li = document.createElement('li');
+            li.className = "flex justify-between items-center text-xs p-2 bg-gray-50 rounded-xl border border-gray-100";
+            li.innerHTML = `
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTeacherTodo(${index})" class="rounded text-indigo-600">
+                    <span class="${todo.completed ? 'line-through text-gray-400' : 'text-gray-800'}">${todo.text}</span>
+                </label>
+                <button onclick="deleteTeacherTodo(${index})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            `;
+            ul.appendChild(li);
+        });
+        lucide.createIcons();
+    }
+
+    function toggleTeacherTodo(index) {
+        let todoList = JSON.parse(localStorage.getItem(`kitchen_todos_${currentUser}_${activeGroupId}`)) || [];
+        todoList[index].completed = !todoList[index].completed;
+        localStorage.setItem(`kitchen_todos_${currentUser}_${activeGroupId}`, JSON.stringify(todoList));
+        renderTeacherTodoList(todoList);
+    }
+
+    function deleteTeacherTodo(index) {
+        let todoList = JSON.parse(localStorage.getItem(`kitchen_todos_${currentUser}_${activeGroupId}`)) || [];
+        todoList.splice(index, 1);
+        localStorage.setItem(`kitchen_todos_${currentUser}_${activeGroupId}`, JSON.stringify(todoList));
+        renderTeacherTodoList(todoList);
+    }
+
+    function saveTeacherPlans() {
+        const text = document.getElementById('teacher-plans-input').value;
+        localStorage.setItem(`kitchen_plans_${currentUser}_${activeGroupId}`, text);
+    }
+
+    function addStudentCard() {
+        const name = document.getElementById('new-student-name').value.trim();
+        const traits = document.getElementById('new-student-traits').value.trim();
+        const goals = document.getElementById('new-student-goals').value.trim();
+
+        if (!name) return;
+
+        let groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId);
+        if (!group) return;
+
+        if (!group.students) group.students = [];
+        group.students.push({ id: Date.now(), name, traits, goals });
+
+        localStorage.setItem(`kitchen_groups_${currentUser}`, JSON.stringify(groups));
+
+        document.getElementById('new-student-name').value = '';
+        document.getElementById('new-student-traits').value = '';
+        document.getElementById('new-student-goals').value = '';
+
+        loadActiveGroupData();
+    }
+
+    function renderStudentCards(students) {
+        const container = document.getElementById('students-cards-container');
+        container.innerHTML = '';
+
+        if (students.length === 0) {
+            container.innerHTML = `<p class="text-xs text-gray-400 text-center py-2">אין תלמידים רשומים בקבוצה זו</p>`;
+            return;
+        }
+
+        students.forEach((st, index) => {
+            const div = document.createElement('div');
+            div.className = "bg-emerald-50/40 border border-emerald-200 p-3 rounded-xl text-xs space-y-1.5";
+            div.innerHTML = `
+                <div class="flex justify-between items-center font-bold text-gray-800">
+                    <span>${st.name}</span>
+                    <button onclick="deleteStudentCard(${index})" class="text-rose-500 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="text-gray-600"><strong>אפיונים:</strong> ${st.traits || 'אין'}</div>
+                <div class="text-gray-600"><strong>מטרות ויעדים:</strong> ${st.goals || 'אין'}</div>
+            `;
+            container.appendChild(div);
+        });
+        lucide.createIcons();
+    }
+
+    function deleteStudentCard(index) {
+        let groups = JSON.parse(localStorage.getItem(`kitchen_groups_${currentUser}`)) || [];
+        const group = groups.find(g => g.id === activeGroupId);
+        if (!group || !group.students) return;
+
+        group.students.splice(index, 1);
+        localStorage.setItem(`kitchen_groups_${currentUser}`, JSON.stringify(groups));
+        loadActiveGroupData();
+    }
+</script>
+
+
+<script src="layer1-staff.js"></script>
+<script src="layer2-excel.js"></script>
+<script src="layer3-qr-sync.js"></script>
+<script src="layer4-planning.js"></script>
+
+<script src="layer5-inventory-fix.js"></script>
+<script src="layer6-planning-fix.js"></script>
+<script src="pwa-install.js?v=8"></script>
+</body>
+</html>
